@@ -677,6 +677,12 @@
   .cal-legend .dot{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle;}
 
   .print-note-text{ display:none; }
+  .note-textarea{
+    display:block; width:100%; max-width:480px; box-sizing:border-box;
+    border:1px solid var(--rule); border-radius:6px; padding:5px 8px;
+    font-family:'Inter',sans-serif; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);
+    line-height:1.4; resize:vertical; overflow:hidden; white-space:pre-wrap; word-wrap:break-word;
+  }
 
   @media print{
     *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important; }
@@ -2401,6 +2407,16 @@ function setSupplier(name){ state.supplierRef = name; renderContent(); }
 // ============ TIMELINE & SCHEDE TECNICHE FORNITORI ============
 function setSchedeSupplier(ref){ state.schedeSupplier = ref; renderContent(); }
 
+// Quante righe dare inizialmente alla textarea delle note, così il testo si vede già per intero
+// senza dover scorrere (poi comunque si allarga da sola mentre si scrive, vedi autoGrowTextarea).
+function noteRows(text){
+  const len = (text||'').length;
+  return Math.max(1, Math.min(6, Math.ceil(len/42)));
+}
+function autoGrowTextarea(el){
+  el.style.height = 'auto';
+  el.style.height = (el.scrollHeight) + 'px';
+}
 function tasksStore(w){ return state.timelinePlanB ? w.tasksPlanB : w.tasks; }
 function setTimelinePlan(isPlanB){
   state.timelinePlanB = isPlanB;
@@ -2449,7 +2465,7 @@ function renderTimelineByRole(w){
             <button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeTimelineRow('${sel.replace(/'/g,"\\'")}',${i})">rimuovi</button>
           </div>
           <div style="margin-top:6px; padding-left:28px;">
-            <input type="text" value="${t.note||''}" placeholder="Nota (facoltativa)" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'note',this.value)" class="print-hide-field" style="width:100%; max-width:480px; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);">
+            <textarea rows="${noteRows(t.note)}" placeholder="Nota (facoltativa)" oninput="autoGrowTextarea(this)" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'note',this.value)" class="print-hide-field note-textarea">${t.note||''}</textarea>
             ${t.note ? `<div class="print-note-text">${t.note}</div>` : ''}
           </div>
         </div>
@@ -5199,7 +5215,7 @@ function renderTimelineGenerale(w){
             <td><input type="text" value="${g.t}" onchange="updateGroupedTimelineField('${encoded}','t',this.value)" style="width:76px; border:1px solid var(--rule); border-radius:6px; padding:4px 5px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;"></td>
             <td><input type="text" value="${g.d}" onchange="updateGroupedTimelineField('${encoded}','d',this.value)" style="width:100%; min-width:160px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:13px;"></td>
             <td>
-              <input type="text" value="${g.note.join(' / ')}" placeholder="—" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" class="print-hide-field" style="width:100%; min-width:140px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);">
+              <textarea rows="${noteRows(g.note.join(' / '))}" placeholder="—" oninput="autoGrowTextarea(this)" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" class="print-hide-field note-textarea">${g.note.join(' / ')}</textarea>
               ${g.note.length ? `<div class="print-note-text">${g.note.join(' / ')}</div>` : ''}
             </td>
             <td class="inc-label"><div style="display:flex; flex-direction:column; gap:5px; min-width:140px;">${g.items.map((it,i)=>`
