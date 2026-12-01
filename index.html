@@ -676,6 +676,8 @@
   .cal-legend{ display:flex; gap:18px; margin-top:14px; font-size:11.5px; color:var(--ink-soft); align-items:center; flex-wrap:wrap;}
   .cal-legend .dot{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle;}
 
+  .print-note-text{ display:none; }
+
   @media print{
     *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important; }
     .sidebar, .topbar .role-toggle, #identityBadge, .subnav, .export-toolbar,
@@ -690,6 +692,14 @@
     .cat-title{ break-after:avoid; }
     input, select{ border:none !important; background:none !important; -webkit-appearance:none; appearance:none; }
     input::placeholder{ color:transparent !important; }
+    /* Le note operative sono campi <input>, che in stampa non vanno mai a capo e tagliano la frase:
+       in stampa nascondiamo il campo e mostriamo invece il testo come paragrafo, leggibile per intero. */
+    .print-hide-field{ display:none !important; }
+    .print-note-text{
+      display:block !important; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;
+      font-size:12px; font-weight:700; font-style:italic; color:var(--ink); line-height:1.45;
+      padding:3px 2px;
+    }
   }
 
   .mobile-nav-toggle{
@@ -2439,7 +2449,8 @@ function renderTimelineByRole(w){
             <button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeTimelineRow('${sel.replace(/'/g,"\\'")}',${i})">rimuovi</button>
           </div>
           <div style="margin-top:6px; padding-left:28px;">
-            <input type="text" value="${t.note||''}" placeholder="Nota (facoltativa)" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'note',this.value)" style="width:100%; max-width:480px; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);">
+            <input type="text" value="${t.note||''}" placeholder="Nota (facoltativa)" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'note',this.value)" class="print-hide-field" style="width:100%; max-width:480px; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);">
+            ${t.note ? `<div class="print-note-text">${t.note}</div>` : ''}
           </div>
         </div>
       `).join('') : `<div class="empty-state" style="margin-bottom:10px;">Nessuna voce di timeline ancora inserita per "${role.label}".</div>`}
@@ -5187,7 +5198,10 @@ function renderTimelineGenerale(w){
             <td><input type="checkbox" ${tuttiInclusi?'checked':''} onchange="toggleGroupedTimelineRow('${encoded}',this.checked)"></td>
             <td><input type="text" value="${g.t}" onchange="updateGroupedTimelineField('${encoded}','t',this.value)" style="width:76px; border:1px solid var(--rule); border-radius:6px; padding:4px 5px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;"></td>
             <td><input type="text" value="${g.d}" onchange="updateGroupedTimelineField('${encoded}','d',this.value)" style="width:100%; min-width:160px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:13px;"></td>
-            <td><input type="text" value="${g.note.join(' / ')}" placeholder="—" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" style="width:100%; min-width:140px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);"></td>
+            <td>
+              <input type="text" value="${g.note.join(' / ')}" placeholder="—" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" class="print-hide-field" style="width:100%; min-width:140px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);">
+              ${g.note.length ? `<div class="print-note-text">${g.note.join(' / ')}</div>` : ''}
+            </td>
             <td class="inc-label"><div style="display:flex; flex-direction:column; gap:5px; min-width:140px;">${g.items.map((it,i)=>`
               <span style="background:#DCEEFB; color:var(--ink); border-radius:6px; padding:4px 6px 4px 10px; font-size:13px; font-weight:700; letter-spacing:.2px; display:inline-flex; align-items:center; justify-content:space-between; gap:8px;">
                 <span>${g.ruoli[i]}</span>
