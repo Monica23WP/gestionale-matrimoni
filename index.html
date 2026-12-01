@@ -5123,6 +5123,17 @@ function removeOneFromGroupedTimelineRow(ref, idx){
   persistWedding(w);
   renderContent();
 }
+function addRoleToGroupedTimelineRow(selectEl, roleId, t, d, note){
+  if(!roleId) return;
+  const w = currentWedding();
+  const store = tasksStore(w);
+  if(!store[roleId]) store[roleId] = [];
+  store[roleId].push({t, d, note: note||''});
+  store[roleId].sort((a,b)=>timeSortKey(a.t)-timeSortKey(b.t));
+  persistWedding(w);
+  if(selectEl) selectEl.value = '';
+  renderContent();
+}
 
 function renderTimelineGenerale(w){
   const roles = w.timelineRoles;
@@ -5182,7 +5193,21 @@ function renderTimelineGenerale(w){
                 <span>${g.ruoli[i]}</span>
                 <button title="Togli ${g.ruoli[i]} da questa attività" onclick="removeOneFromGroupedTimelineRow('${it.ref.replace(/'/g,"\\'")}', ${it.idx})" style="border:none; background:none; color:var(--wine); cursor:pointer; font-size:14px; line-height:1; padding:0 2px;">×</button>
               </span>
-            `).join('')}</div></td>
+            `).join('')}
+            ${(()=>{
+              const assegnati = new Set(g.items.map(it=>it.ref));
+              const disponibili = roles.filter(r=>!assegnati.has(r.id));
+              if(!disponibili.length) return '';
+              const gtEsc = (g.t||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+              const gdEsc = (g.d||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+              const gnEsc = g.note.join(' / ').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+              return `
+                <select onchange="addRoleToGroupedTimelineRow(this, this.value, '${gtEsc}', '${gdEsc}', '${gnEsc}')" style="width:100%; padding:4px 6px; border:1px dashed var(--rule); border-radius:6px; font-size:12px; color:var(--ink-soft); margin-top:2px;">
+                  <option value="">+ Aggiungi fornitore</option>
+                  ${disponibili.map(r=>`<option value="${r.id}">${r.label}</option>`).join('')}
+                </select>
+              `;
+            })()}</div></td>
             <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeGroupedTimelineRow('${encoded}')">rimuovi</button></td>
           </tr>
         `}).join('')}
