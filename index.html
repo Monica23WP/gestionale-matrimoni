@@ -5114,6 +5114,15 @@ function removeGroupedTimelineRow(encoded){
   persistWedding(w);
   renderContent();
 }
+function removeOneFromGroupedTimelineRow(ref, idx){
+  // Toglie l'attività da una sola figura (es. un fornitore che non è più coinvolto),
+  // lasciandola invariata per tutte le altre figure a cui resta assegnata.
+  const w = currentWedding();
+  const store = tasksStore(w);
+  if(store[ref] && store[ref][idx] !== undefined) store[ref].splice(idx,1);
+  persistWedding(w);
+  renderContent();
+}
 
 function renderTimelineGenerale(w){
   const roles = w.timelineRoles;
@@ -5168,7 +5177,12 @@ function renderTimelineGenerale(w){
             <td><input type="text" value="${g.t}" onchange="updateGroupedTimelineField('${encoded}','t',this.value)" style="width:76px; border:1px solid var(--rule); border-radius:6px; padding:4px 5px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;"></td>
             <td><input type="text" value="${g.d}" onchange="updateGroupedTimelineField('${encoded}','d',this.value)" style="width:100%; min-width:160px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:13px;"></td>
             <td><input type="text" value="${g.note.join(' / ')}" placeholder="—" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" style="width:100%; min-width:140px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:12.5px; font-weight:700; font-style:italic; color:var(--ink);"></td>
-            <td class="inc-label"><div style="display:flex; flex-direction:column; gap:5px; min-width:120px;">${g.ruoli.map(r=>`<span style="background:#DCEEFB; color:var(--ink); border-radius:6px; padding:4px 10px; font-size:13px; font-weight:700; letter-spacing:.2px; display:inline-block; text-align:center;">${r}</span>`).join('')}</div></td>
+            <td class="inc-label"><div style="display:flex; flex-direction:column; gap:5px; min-width:140px;">${g.items.map((it,i)=>`
+              <span style="background:#DCEEFB; color:var(--ink); border-radius:6px; padding:4px 6px 4px 10px; font-size:13px; font-weight:700; letter-spacing:.2px; display:inline-flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span>${g.ruoli[i]}</span>
+                <button title="Togli ${g.ruoli[i]} da questa attività" onclick="removeOneFromGroupedTimelineRow('${it.ref.replace(/'/g,"\\'")}', ${it.idx})" style="border:none; background:none; color:var(--wine); cursor:pointer; font-size:14px; line-height:1; padding:0 2px;">×</button>
+              </span>
+            `).join('')}</div></td>
             <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeGroupedTimelineRow('${encoded}')">rimuovi</button></td>
           </tr>
         `}).join('')}
