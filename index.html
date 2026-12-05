@@ -677,6 +677,7 @@
   .cal-legend .dot{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle;}
 
   .print-note-text{ display:none; }
+  .print-plain-text{ display:none; }
   .note-textarea{
     display:block; width:100%; max-width:480px; box-sizing:border-box;
     border:1px solid var(--rule); border-radius:6px; padding:5px 8px;
@@ -701,14 +702,25 @@
     /* Pannelli di lavoro (es. "copia su altre figure", "aggiungi fornitore a questa attività"):
        sono strumenti per modificare i dati, non dati da stampare. */
     .no-print{ display:none !important; }
-    /* Le note operative sono campi <input>, che in stampa non vanno mai a capo e tagliano la frase:
-       in stampa nascondiamo il campo e mostriamo invece il testo come paragrafo, leggibile per intero. */
+    /* Orari, attività e note sono campi <input>/<textarea>, che in stampa non vanno mai a capo e
+       tagliano la frase quando il foglio è più stretto (es. verticale): per questi campi nascondiamo
+       l'input e mostriamo invece il testo come paragrafo normale, che si adatta e va a capo da solo. */
     .print-hide-field{ display:none !important; }
-    .print-note-text{
+    .print-note-text, .print-plain-text{
       display:block !important; white-space:normal; word-wrap:break-word; overflow-wrap:break-word;
-      font-size:12px; font-weight:700; font-style:italic; color:var(--ink); line-height:1.45;
-      padding:3px 2px;
+      line-height:1.45; padding:3px 2px;
     }
+    .print-note-text{ font-size:12px; font-weight:700; font-style:italic; color:var(--ink); }
+    .print-plain-text{ font-size:13px; color:var(--ink); }
+
+    /* Adattamento generale al formato del foglio (verticale/orizzontale): niente testo tagliato o
+       tabelle più larghe della pagina — tutto va a capo e si ordina in base allo spazio disponibile. */
+    *{ white-space:normal !important; word-wrap:break-word !important; overflow-wrap:break-word !important; }
+    table{ table-layout:auto !important; width:100% !important; max-width:100% !important; }
+    td, th{ white-space:normal !important; word-wrap:break-word !important; }
+    .task-row, .add-row, .mood-subnav, .controls-box, .cards, .wedding-head .meta-fields{ flex-wrap:wrap !important; }
+    input, textarea, select{ max-width:100% !important; }
+    .task-time{ width:auto !important; min-width:46px; }
   }
 
   .mobile-nav-toggle{
@@ -2461,12 +2473,13 @@ function renderTimelineByRole(w){
       <h2>${role.label}${state.timelinePlanB ? ' <span style="font-size:11px; font-weight:700; color:var(--wine); text-transform:uppercase; letter-spacing:.05em;">· Piano B pioggia</span>' : ''}</h2>
       ${tasks.length ? tasks.map((t,i)=>`
         <div style="border-bottom:1px solid var(--rule); padding:8px 0; margin-bottom:4px;">
-          <div class="task-row" style="align-items:center;">
+          <div class="task-row print-hide-field" style="align-items:center;">
             <input type="checkbox" ${state.timelineRowsSelected.has(i)?'checked':''} onchange="toggleTimelineRowSelect(${i}, this.checked)" title="Seleziona per copiare su altre figure">
             <input type="text" value="${t.t}" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'t',this.value)" style="width:80px; border:1px solid var(--rule); border-radius:6px; padding:5px 6px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;">
             <input type="text" value="${t.d}" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'d',this.value)" style="flex:1; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; font-size:13px;">
             <button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeTimelineRow('${sel.replace(/'/g,"\\'")}',${i})">rimuovi</button>
           </div>
+          <div class="print-plain-text"><span style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);">${t.t}</span> — ${t.d}</div>
           <div style="margin-top:6px; padding-left:28px;">
             <textarea rows="${noteRows(t.note)}" placeholder="Nota (facoltativa)" oninput="autoGrowTextarea(this)" onchange="updateTimelineRow('${sel.replace(/'/g,"\\'")}',${i},'note',this.value)" class="print-hide-field note-textarea">${t.note||''}</textarea>
             ${t.note ? `<div class="print-note-text">${t.note}</div>` : ''}
@@ -5215,8 +5228,14 @@ function renderTimelineGenerale(w){
           return `
           <tr data-include="${tuttiInclusi?'1':'0'}">
             <td><input type="checkbox" ${tuttiInclusi?'checked':''} onchange="toggleGroupedTimelineRow('${encoded}',this.checked)"></td>
-            <td><input type="text" value="${g.t}" onchange="updateGroupedTimelineField('${encoded}','t',this.value)" style="width:76px; border:1px solid var(--rule); border-radius:6px; padding:4px 5px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;"></td>
-            <td><input type="text" value="${g.d}" onchange="updateGroupedTimelineField('${encoded}','d',this.value)" style="width:100%; min-width:160px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:13px;"></td>
+            <td>
+              <input type="text" value="${g.t}" onchange="updateGroupedTimelineField('${encoded}','t',this.value)" class="print-hide-field" style="width:76px; border:1px solid var(--rule); border-radius:6px; padding:4px 5px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wine); font-weight:600;">
+              <div class="print-plain-text" style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);">${g.t}</div>
+            </td>
+            <td>
+              <input type="text" value="${g.d}" onchange="updateGroupedTimelineField('${encoded}','d',this.value)" class="print-hide-field" style="width:100%; min-width:160px; border:1px solid var(--rule); border-radius:6px; padding:4px 7px; font-size:13px;">
+              <div class="print-plain-text">${g.d}</div>
+            </td>
             <td>
               <textarea rows="${noteRows(g.note.join(' / '))}" placeholder="—" oninput="autoGrowTextarea(this)" onchange="updateGroupedTimelineField('${encoded}','note',this.value)" class="print-hide-field note-textarea">${g.note.join(' / ')}</textarea>
               ${g.note.length ? `<div class="print-note-text">${g.note.join(' / ')}</div>` : ''}
