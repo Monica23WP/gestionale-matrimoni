@@ -690,12 +690,26 @@
     .sidebar, .topbar .role-toggle, #identityBadge, .subnav, .export-toolbar,
     .add-row, .guest-form, .supplier-select-wrap, .mood-subnav, button,
     input[type=file], .floorplan-hint, #newWeddingBtn, #resetDataBtn { display:none !important; }
-    .main{ width:100%; }
-    .content{ padding:0; }
+    /* Il contenuto scorre normalmente dentro un riquadro di altezza fissa (overflow-y:auto):
+       in stampa questo tagliava via tutto ciò che stava "sotto" alla parte visibile a schermo
+       nel momento della stampa (es. le ultime voci di una lista lunga). Qui si toglie il limite
+       di altezza e lo scorrimento, così la stampa usa l'altezza intera del contenuto. */
+    html, body{ height:auto !important; overflow:visible !important; }
+    .app{ display:block !important; min-height:auto !important; height:auto !important; }
+    .main{ width:100%; display:block !important; height:auto !important; overflow:visible !important; }
+    .content{ padding:0; height:auto !important; max-height:none !important; overflow:visible !important; }
     body{ background:#fff; }
     tr[data-include="0"]{ display:none !important; }
     a[href]:after{ content:""; }
-    .cat-block, .fornitore-card, table{ break-inside:avoid; }
+    .cat-block, .fornitore-card{ break-inside:avoid; }
+    /* Una tabella lunga va "break-inside:avoid" come blocco intero: se non ci sta su una pagina,
+       alcuni motori di stampa (compresa la stampa in PDF di Chrome) tagliano semplicemente le righe
+       che avanzano invece di spostarle sulla pagina successiva — ed è così che sparivano le ultime
+       voci. Qui si lascia che la tabella scorra su più pagine, evitando però di spezzare una singola
+       riga a metà, e si ripete l'intestazione delle colonne a ogni nuova pagina. */
+    table{ break-inside:auto; }
+    tr{ break-inside:avoid; break-after:auto; }
+    thead{ display:table-header-group; }
     .cat-title{ break-after:avoid; }
     input, select{ border:none !important; background:none !important; -webkit-appearance:none; appearance:none; }
     input::placeholder{ color:transparent !important; }
@@ -721,7 +735,14 @@
     .task-row, .add-row, .mood-subnav, .controls-box, .cards, .wedding-head .meta-fields{ flex-wrap:wrap !important; }
     input, textarea, select{ max-width:100% !important; }
     .task-time{ width:auto !important; min-width:46px; }
+
+    /* Gemelli di testo creati al volo da prepareFieldsForPrint() per ogni campo non già gestito
+       a mano (es. data/location/chiesa in testa alla scheda, campi di altre schermate): il campo
+       si nasconde e al suo posto si vede il valore come testo normale, che va a capo da solo. */
+    .auto-print-hide{ display:none !important; }
+    .auto-print-text{ display:block !important; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; font-size:13px; color:var(--ink); line-height:1.4; }
   }
+  .auto-print-text{ display:none; }
 
   .mobile-nav-toggle{
     display:none;
@@ -5520,6 +5541,39 @@ async function initApp(){
 }
 
 initApp();
+
+// ============ STAMPA / PDF: niente testo tagliato in nessun campo ============
+// Un <input>/<textarea> non va mai a capo da solo, qualunque larghezza gli si dia: se il testo è
+// più lungo della casella, in stampa resta semplicemente tagliato. Soluzione generale per tutta
+// l'app (non solo la timeline, che ha già un trattamento dedicato più curato): appena parte la
+// stampa, ogni campo di testo visibile viene sostituito al volo da un paragrafo con lo stesso
+// valore, che va a capo normalmente; finita la stampa, torna tutto modificabile come prima.
+let printTextTwins = [];
+function prepareFieldsForPrint(){
+  const selector = 'input[type="text"], input[type="email"], input[type="tel"], input[type="number"], textarea';
+  document.querySelectorAll(selector).forEach(el=>{
+    if(el.classList.contains('print-hide-field')) return; // già gestito a mano con uno stile dedicato
+    if(el.closest('.no-print')) return;
+    if(el.offsetParent===null) return; // non visibile (es. dentro una scheda non selezionata)
+    const val = (el.value||'').trim();
+    if(!val) return;
+    const twin = document.createElement('div');
+    twin.className = 'auto-print-text';
+    twin.textContent = val;
+    el.insertAdjacentElement('afterend', twin);
+    el.classList.add('auto-print-hide');
+    printTextTwins.push({el, twin});
+  });
+}
+function restoreFieldsAfterPrint(){
+  printTextTwins.forEach(({el, twin})=>{
+    el.classList.remove('auto-print-hide');
+    twin.remove();
+  });
+  printTextTwins = [];
+}
+window.addEventListener('beforeprint', prepareFieldsForPrint);
+window.addEventListener('afterprint', restoreFieldsAfterPrint);
 
 // Registra il service worker, necessario perché il browser proponga "Installa app"
 if('serviceWorker' in navigator){
