@@ -698,6 +698,9 @@
     .cat-title{ break-after:avoid; }
     input, select{ border:none !important; background:none !important; -webkit-appearance:none; appearance:none; }
     input::placeholder{ color:transparent !important; }
+    /* Pannelli di lavoro (es. "copia su altre figure", "aggiungi fornitore a questa attività"):
+       sono strumenti per modificare i dati, non dati da stampare. */
+    .no-print{ display:none !important; }
     /* Le note operative sono campi <input>, che in stampa non vanno mai a capo e tagliano la frase:
        in stampa nascondiamo il campo e mostriamo invece il testo come paragrafo, leggibile per intero. */
     .print-hide-field{ display:none !important; }
@@ -2477,7 +2480,7 @@ function renderTimelineByRole(w){
         <button onclick="addTimelineRowRole('${sel.replace(/'/g,"\\'")}')">+ Aggiungi voce timeline</button>
       </div>
       ${roles.length>1 ? `
-        <div class="controls-box" style="margin-top:10px;">
+        <div class="controls-box no-print" style="margin-top:10px;">
           <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); display:block; margin-bottom:6px;">Copia su altre figure</label>
           <div id="timelineRoleCopyTargets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
             ${roles.filter(r=>r.id!==sel).map(r=>`
@@ -5232,7 +5235,7 @@ function renderTimelineGenerale(w){
               const gdEsc = (g.d||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
               const gnEsc = g.note.join(' / ').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
               return `
-                <select onchange="addRoleToGroupedTimelineRow(this, this.value, '${gtEsc}', '${gdEsc}', '${gnEsc}')" style="width:100%; padding:4px 6px; border:1px dashed var(--rule); border-radius:6px; font-size:12px; color:var(--ink-soft); margin-top:2px;">
+                <select class="no-print" onchange="addRoleToGroupedTimelineRow(this, this.value, '${gtEsc}', '${gdEsc}', '${gnEsc}')" style="width:100%; padding:4px 6px; border:1px dashed var(--rule); border-radius:6px; font-size:12px; color:var(--ink-soft); margin-top:2px;">
                   <option value="">+ Aggiungi fornitore</option>
                   ${disponibili.map(r=>`<option value="${r.id}">${r.label}</option>`).join('')}
                 </select>
