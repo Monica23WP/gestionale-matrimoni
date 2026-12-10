@@ -4081,7 +4081,7 @@ async function loadAllWeddings(){
 // ============ DISPONIBILITÀ FORNITORI (database parallelo, indipendente dai matrimoni) ============
 const masterFornitori = [];
 
-const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','social','video','foto','calendario'];
+const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','social','video','foto','calendario','brochureUrl'];
 
 async function loadMasterFornitori(){
   if(!FIREBASE_READY) return;
@@ -4093,7 +4093,8 @@ async function loadMasterFornitori(){
       masterFornitori.push({
         id: doc.id, nome: data.nome||'', categoria: data.categoria||'', contatto: data.contatto||'',
         email: data.email||'', sito: data.sito||'', social: data.social||[], video: data.video||[],
-        foto: data.foto||[], calendario: data.calendario||{}
+        foto: data.foto||[], calendario: data.calendario||{},
+        brochureUrl: data.brochureUrl||''
       });
     });
   }catch(e){ console.error('Errore caricamento fornitori globali', e); }
@@ -4127,7 +4128,7 @@ function confirmAddMasterFornitore(){
   const categoria = (catEl ? catEl.value : '').trim() || 'Altro';
   let id = nome.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || ('fornitore-'+Date.now());
   if(masterFornitori.find(f=>f.id===id)) id = id + '-' + Date.now();
-  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', social:[], video:[], foto:[], calendario:{} };
+  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', social:[], video:[], foto:[], calendario:{}, brochureUrl:'' };
   masterFornitori.push(nuovo);
   persistMasterFornitore(nuovo);
   state.selectedMasterFornitore = id;
@@ -4275,6 +4276,13 @@ function renderMasterFornitorePortfolioEditor(f, isPlannerMode){
         <span style="font-size:11px; color:var(--ink-soft);">${(f.foto||[]).length}/10 caricate — ridimensionate automaticamente per restare leggere</span>
       </div>
     ` : `<div class="floorplan-hint">Hai raggiunto il massimo di 10 foto.</div>`}
+
+    <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:16px 0 6px 0;">Brochure / presentazione</div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <input type="text" value="${f.brochureUrl||''}" placeholder="incolla qui il link (Google Drive, Dropbox, sito...)" onchange="updateMasterFornitoreField('${f.id}','brochureUrl',this.value)" style="flex:1; min-width:220px; padding:8px 10px; border:1px solid var(--rule); border-radius:6px;">
+      ${f.brochureUrl ? `<a href="${f.brochureUrl}" target="_blank" rel="noopener" style="font-size:12.5px; color:var(--wine); text-decoration:underline; white-space:nowrap;">apri</a>` : ''}
+    </div>
+    <div class="floorplan-hint" style="margin-top:6px;">Carica il file dove preferisci (Google Drive, Dropbox, il tuo sito...) e incolla qui il link di condivisione — nessun caricamento diretto in questo gestionale.</div>
   `;
 }
 
