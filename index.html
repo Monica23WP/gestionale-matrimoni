@@ -1503,9 +1503,14 @@ function renderSidebar(){
     html += `<div style="padding:12px 6px 4px 6px; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Matrimoni a cui lavori</div>`;
     assegnazioni.forEach(a=>{
       const attivo = state.fornitoreView==='matrimonio' && state.weddingIndex===a.weddingIndex;
+      const attivoCrediti = state.fornitoreView==='crediti' && state.weddingIndex===a.weddingIndex;
+      const refEsc = a.supplierRef.replace(/'/g,"\\'");
       html += `
-        <div class="tab ${attivo?'active':''}" onclick="setFornitoreView('matrimonio', ${a.weddingIndex}, '${a.supplierRef.replace(/'/g,"\\'")}')">
+        <div class="tab ${attivo?'active':''}" onclick="setFornitoreView('matrimonio', ${a.weddingIndex}, '${refEsc}')">
           <span class="names" style="font-size:13.5px;">${a.weddingNames}</span>
+        </div>
+        <div class="tab ${attivoCrediti?'active':''}" onclick="setFornitoreView('crediti', ${a.weddingIndex}, '${refEsc}')" style="padding-left:18px;">
+          <span class="names" style="font-size:12.5px; color:var(--ink-soft);">↳ Crediti</span>
         </div>
       `;
     });
@@ -1749,7 +1754,7 @@ function renderFornitoreProfiloView(){
 
 function setFornitoreView(view, weddingIndex, supplierRef){
   state.fornitoreView = view;
-  if(view==='matrimonio'){
+  if(view==='matrimonio' || view==='crediti'){
     state.weddingIndex = weddingIndex;
     state.supplierRef = supplierRef;
   } else if(view==='profilo'){
@@ -1991,6 +1996,10 @@ function renderContent(){
   if(state.role==='fornitore'){
     if(state.fornitoreView==='profilo' && state.fornitoreMasterId){
       c.innerHTML = renderFornitoreProfiloView();
+      return;
+    }
+    if(state.fornitoreView==='crediti'){
+      c.innerHTML = renderCreditiScreen(w, true);
       return;
     }
     c.innerHTML = renderFornitoreView(w);
@@ -2797,7 +2806,7 @@ function updateFornitoreField(ref, field, value){
 }
 
 // ============ CREDITI (elenco social/sito fornitori, da stampare e inviare per i tag) ============
-function renderCreditiScreen(w){
+function renderCreditiScreen(w, readOnly){
   const fornitori = w.fornitori || [];
   if(!fornitori.length){
     return `<div class="empty-state">Nessun fornitore ancora inserito in questo matrimonio (vedi la sezione "Fornitori").</div>`;
@@ -2822,6 +2831,14 @@ function renderCreditiScreen(w){
     }
     // Non censito (o campo non compilato lì): lo inserisci manualmente qui, solo per questo matrimonio.
     const val = f[field] || '';
+    if(readOnly){
+      return `
+        <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
+          <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label}</span>
+          <div style="padding:6px 8px; border:1px solid transparent; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}; ${val?'':'color:var(--ink-soft); font-style:italic;'}">${val||'non inserito'}</div>
+        </div>
+      `;
+    }
     return `
       <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
         <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label}${master?' <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(non presente nel gestionale fornitore, inseriscilo qui)</span>':''}</span>
@@ -2831,7 +2848,7 @@ function renderCreditiScreen(w){
   };
   return `
     <div class="criterio-note" style="margin-bottom:16px;">
-      Elenco dei fornitori di questo matrimonio. Se un fornitore ha già il suo tag Instagram/Facebook e il sito compilati nel suo gestionale fornitore, vengono ripresi automaticamente da lì; altrimenti puoi scriverli qui, solo per questo matrimonio. Potrai poi stampare questa pagina (o salvarla in PDF) e inviarla ai fornitori.
+      ${readOnly ? 'Elenco dei fornitori coinvolti in questo matrimonio, con i loro tag social — usali per taggarli quando pubblichi foto o video.' : 'Elenco dei fornitori di questo matrimonio. Se un fornitore ha già il suo tag Instagram/Facebook e il sito compilati nel suo gestionale fornitore, vengono ripresi automaticamente da lì; altrimenti puoi scriverli qui, solo per questo matrimonio. Potrai poi stampare questa pagina (o salvarla in PDF) e inviarla ai fornitori.'}
     </div>
     ${categorieOrdinate.map(cat=>`
       <div class="cat-block">
