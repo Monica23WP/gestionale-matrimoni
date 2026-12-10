@@ -701,6 +701,10 @@
     body{ background:#fff; }
     tr[data-include="0"]{ display:none !important; }
     a[href]:after{ content:""; }
+    /* I link di Maps/Indicazioni sono veri indirizzi https: restano cliccabili nel PDF generato
+       da un computer (Chrome/Edge "Salva come PDF"). Qui li si sottolinea per renderli riconoscibili
+       come link anche sulla pagina stampata. */
+    a[href]{ text-decoration:underline !important; color:var(--ink) !important; }
     .cat-block, .fornitore-card{ break-inside:avoid; }
     /* Una tabella lunga va "break-inside:avoid" come blocco intero: se non ci sta su una pagina,
        alcuni motori di stampa (compresa la stampa in PDF di Chrome) tagliano semplicemente le righe
@@ -1152,6 +1156,9 @@ function normalizeWedding(w){
     if(f.visibileSposi===undefined) f.visibileSposi = false;
     if(f.masterLinkId===undefined) f.masterLinkId = null;
     if(f.timelineRoleId===undefined) f.timelineRoleId = guessTimelineRoleId(w, f.cat);
+    if(f.sitoWeb===undefined) f.sitoWeb = '';
+    if(f.instagram===undefined) f.instagram = '';
+    if(f.facebook===undefined) f.facebook = '';
   });
   (w.guests||[]).forEach(g=>{
     if(g.rsvp===undefined) g.rsvp = 'in attesa';
@@ -1366,9 +1373,9 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
   window.open(mailto, '_blank');
 }
 
-const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
+const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
-  {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline']]},
+  {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
   {id:'timelinegenerale', label:'Timeline Generale'},
   {group:'Money', items:[['budget','Budget'],['pagamenti','Pagamenti']]},
   {group:'Gestione', items:[['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti']]},
@@ -2126,6 +2133,11 @@ function renderContent(){
     return;
   }
 
+  if(state.subtab==='crediti'){
+    c.innerHTML = renderCreditiScreen(w);
+    return;
+  }
+
   if(state.subtab==='schede'){
     c.innerHTML = renderSchedeFornitori(w);
     persistWedding(w);
@@ -2782,6 +2794,82 @@ function updateFornitoreField(ref, field, value){
   f[field] = value;
   persistWedding(currentWedding());
   if(field==='email' || field==='masterLinkId') syncFornitoreCalendars();
+}
+
+// ============ CREDITI (elenco social/sito fornitori, da stampare e inviare per i tag) ============
+function socialUrlPreview(raw, kind){
+  if(!raw) return '';
+  const v = raw.trim();
+  if(/^https?:\/\//i.test(v)) return v;
+  if(kind==='sito') return 'https://' + v.replace(/^\/+/, '');
+  const handle = v.replace(/^@/, '');
+  if(kind==='instagram') return 'https://instagram.com/' + handle;
+  if(kind==='facebook') return 'https://facebook.com/' + handle;
+  return v;
+}
+function masterSocialValue(master, kind){
+  if(!master) return '';
+  if(kind==='sito') return master.sito || '';
+  const match = (master.social||[]).find(s=>(s.piattaforma||'').trim().toLowerCase().includes(kind));
+  return match ? (match.url||'') : '';
+}
+function renderCreditiScreen(w){
+  const fornitori = w.fornitori || [];
+  if(!fornitori.length){
+    return `<div class="empty-state">Nessun fornitore ancora inserito in questo matrimonio (vedi la sezione "Fornitori").</div>`;
+  }
+  const groups = {};
+  fornitori.forEach(f=>{ const cat = (f.cat||'').trim() || 'Altro'; (groups[cat] ||= []).push(f); });
+  const categorieOrdinate = Object.keys(groups).sort((a,b)=>a.localeCompare(b,'it'));
+  const campo = (f, field, label, kind) => {
+    const master = findMasterForFornitore(f);
+    const autoVal = masterSocialValue(master, kind);
+    const isTag = kind==='instagram' || kind==='facebook';
+    const tagStyle = isTag ? "font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);" : '';
+    if(autoVal){
+      const preview = socialUrlPreview(autoVal, kind);
+      return `
+        <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
+          <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label} <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(dal database fornitori)</span></span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <div style="flex:1; padding:6px 8px; border:1px solid transparent; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">${autoVal}</div>
+            <a href="${preview}" target="_blank" rel="noopener" title="Apri il profilo" style="font-size:13px; color:var(--ink-soft); white-space:nowrap;">↗</a>
+          </div>
+        </div>
+      `;
+    }
+    const val = f[field] || '';
+    const preview = socialUrlPreview(val, kind);
+    return `
+      <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
+        <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label}${master?' <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(non presente nel database, inseriscilo qui)</span>':''}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="text" value="${val}" placeholder="${kind==='sito'?'www.sito.it':'@nomefornitore'}" onchange="updateFornitoreField('${(f.ref||'').replace(/'/g,"\\'")}','${field}',this.value)" style="flex:1; padding:6px 8px; border:1px solid var(--rule); border-radius:6px; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">
+          ${val ? `<a href="${preview}" target="_blank" rel="noopener" title="Apri il profilo" style="font-size:13px; color:var(--ink-soft); white-space:nowrap;">↗</a>` : ''}
+        </div>
+      </div>
+    `;
+  };
+  return `
+    <div class="criterio-note" style="margin-bottom:16px;">
+      Elenco dei fornitori di questo matrimonio. Se un fornitore è già censito nel tuo database fornitori (sito/social compilati lì), il tag viene preso automaticamente da lì; altrimenti puoi scrivere qui il tag reale (es. <b>@nomefornitore</b>), pronto per essere copiato e incollato dal fornitore. Potrai poi stampare questa pagina (o salvarla in PDF) e inviarla ai fornitori.
+    </div>
+    ${categorieOrdinate.map(cat=>`
+      <div class="cat-block">
+        <div class="cat-title"><h3>${cat}</h3></div>
+        ${groups[cat].slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','it')).map(f=>`
+          <div class="fornitore-card" style="margin-bottom:14px;">
+            <h2 style="font-size:16px;">${f.nome||f.ref||'—'}</h2>
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:8px;">
+              ${campo(f,'sitoWeb','Sito web','sito')}
+              ${campo(f,'instagram','Tag Instagram','instagram')}
+              ${campo(f,'facebook','Tag Facebook','facebook')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `).join('')}
+  `;
 }
 function addFornitoreTelefono(ref){
   const input = document.getElementById('newTelefonoFornitore');
