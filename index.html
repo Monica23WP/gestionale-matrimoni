@@ -2797,22 +2797,6 @@ function updateFornitoreField(ref, field, value){
 }
 
 // ============ CREDITI (elenco social/sito fornitori, da stampare e inviare per i tag) ============
-function socialUrlPreview(raw, kind){
-  if(!raw) return '';
-  const v = raw.trim();
-  if(/^https?:\/\//i.test(v)) return v;
-  if(kind==='sito') return 'https://' + v.replace(/^\/+/, '');
-  const handle = v.replace(/^@/, '');
-  if(kind==='instagram') return 'https://instagram.com/' + handle;
-  if(kind==='facebook') return 'https://facebook.com/' + handle;
-  return v;
-}
-function masterSocialValue(master, kind){
-  if(!master) return '';
-  if(kind==='sito') return master.sito || '';
-  const match = (master.social||[]).find(s=>(s.piattaforma||'').trim().toLowerCase().includes(kind));
-  return match ? (match.url||'') : '';
-}
 function renderCreditiScreen(w){
   const fornitori = w.fornitori || [];
   if(!fornitori.length){
@@ -2822,37 +2806,32 @@ function renderCreditiScreen(w){
   fornitori.forEach(f=>{ const cat = (f.cat||'').trim() || 'Altro'; (groups[cat] ||= []).push(f); });
   const categorieOrdinate = Object.keys(groups).sort((a,b)=>a.localeCompare(b,'it'));
   const campo = (f, field, label, kind) => {
-    const master = findMasterForFornitore(f);
-    const autoVal = masterSocialValue(master, kind);
     const isTag = kind==='instagram' || kind==='facebook';
     const tagStyle = isTag ? "font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);" : '';
+    // Se il fornitore è già censito nel database fornitori (gestionale fornitore) e ha questo campo compilato
+    // lì, lo prendiamo automaticamente da lì — campo dedicato e univoco, mai da un elenco libero/ambiguo.
+    const master = findMasterForFornitore(f);
+    const autoVal = master ? (master[kind]||'') : '';
     if(autoVal){
-      const preview = socialUrlPreview(autoVal, kind);
       return `
         <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
-          <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label} <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(dal database fornitori)</span></span>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <div style="flex:1; padding:6px 8px; border:1px solid transparent; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">${autoVal}</div>
-            <a href="${preview}" target="_blank" rel="noopener" title="Apri il profilo" style="font-size:13px; color:var(--ink-soft); white-space:nowrap;">↗</a>
-          </div>
+          <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label} <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(dal gestionale fornitore)</span></span>
+          <div style="padding:6px 8px; border:1px solid transparent; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">${autoVal}</div>
         </div>
       `;
     }
+    // Non censito (o campo non compilato lì): lo inserisci manualmente qui, solo per questo matrimonio.
     const val = f[field] || '';
-    const preview = socialUrlPreview(val, kind);
     return `
       <div style="display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px;">
-        <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label}${master?' <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(non presente nel database, inseriscilo qui)</span>':''}</span>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <input type="text" value="${val}" placeholder="${kind==='sito'?'www.sito.it':'@nomefornitore'}" onchange="updateFornitoreField('${(f.ref||'').replace(/'/g,"\\'")}','${field}',this.value)" style="flex:1; padding:6px 8px; border:1px solid var(--rule); border-radius:6px; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">
-          ${val ? `<a href="${preview}" target="_blank" rel="noopener" title="Apri il profilo" style="font-size:13px; color:var(--ink-soft); white-space:nowrap;">↗</a>` : ''}
-        </div>
+        <span style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">${label}${master?' <span style="text-transform:none; letter-spacing:0; color:var(--ink-soft); font-weight:400;">(non presente nel gestionale fornitore, inseriscilo qui)</span>':''}</span>
+        <input type="text" value="${val}" placeholder="${kind==='sito'?'www.sito.it':'@nomefornitore'}" onchange="updateFornitoreField('${(f.ref||'').replace(/'/g,"\\'")}','${field}',this.value)" style="padding:6px 8px; border:1px solid var(--rule); border-radius:6px; font-size:${isTag?'14px':'12.5px'}; ${tagStyle}">
       </div>
     `;
   };
   return `
     <div class="criterio-note" style="margin-bottom:16px;">
-      Elenco dei fornitori di questo matrimonio. Se un fornitore è già censito nel tuo database fornitori (sito/social compilati lì), il tag viene preso automaticamente da lì; altrimenti puoi scrivere qui il tag reale (es. <b>@nomefornitore</b>), pronto per essere copiato e incollato dal fornitore. Potrai poi stampare questa pagina (o salvarla in PDF) e inviarla ai fornitori.
+      Elenco dei fornitori di questo matrimonio. Se un fornitore ha già il suo tag Instagram/Facebook e il sito compilati nel suo gestionale fornitore, vengono ripresi automaticamente da lì; altrimenti puoi scriverli qui, solo per questo matrimonio. Potrai poi stampare questa pagina (o salvarla in PDF) e inviarla ai fornitori.
     </div>
     ${categorieOrdinate.map(cat=>`
       <div class="cat-block">
@@ -4081,7 +4060,7 @@ async function loadAllWeddings(){
 // ============ DISPONIBILITÀ FORNITORI (database parallelo, indipendente dai matrimoni) ============
 const masterFornitori = [];
 
-const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','social','video','foto','calendario','brochureUrl'];
+const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','instagram','facebook','social','video','foto','calendario','brochureUrl'];
 
 async function loadMasterFornitori(){
   if(!FIREBASE_READY) return;
@@ -4092,7 +4071,8 @@ async function loadMasterFornitori(){
       const data = doc.data();
       masterFornitori.push({
         id: doc.id, nome: data.nome||'', categoria: data.categoria||'', contatto: data.contatto||'',
-        email: data.email||'', sito: data.sito||'', social: data.social||[], video: data.video||[],
+        email: data.email||'', sito: data.sito||'', instagram: data.instagram||'', facebook: data.facebook||'',
+        social: data.social||[], video: data.video||[],
         foto: data.foto||[], calendario: data.calendario||{},
         brochureUrl: data.brochureUrl||''
       });
@@ -4128,7 +4108,7 @@ function confirmAddMasterFornitore(){
   const categoria = (catEl ? catEl.value : '').trim() || 'Altro';
   let id = nome.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || ('fornitore-'+Date.now());
   if(masterFornitori.find(f=>f.id===id)) id = id + '-' + Date.now();
-  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', social:[], video:[], foto:[], calendario:{}, brochureUrl:'' };
+  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', instagram:'', facebook:'', social:[], video:[], foto:[], calendario:{}, brochureUrl:'' };
   masterFornitori.push(nuovo);
   persistMasterFornitore(nuovo);
   state.selectedMasterFornitore = id;
@@ -4238,6 +4218,18 @@ function renderMasterFornitorePortfolioEditor(f, isPlannerMode){
         <input type="text" value="${f.sito||''}" placeholder="https://..." onchange="updateMasterFornitoreField('${f.id}','sito',this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--rule); border-radius:6px;">
       </div>
     </div>
+
+    <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
+      <div style="flex:1; min-width:160px;">
+        <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Tag Instagram</label>
+        <input type="text" value="${f.instagram||''}" placeholder="@nomefornitore" onchange="updateMasterFornitoreField('${f.id}','instagram',this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--rule); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);">
+      </div>
+      <div style="flex:1; min-width:160px;">
+        <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Tag Facebook</label>
+        <input type="text" value="${f.facebook||''}" placeholder="@nomefornitore" onchange="updateMasterFornitoreField('${f.id}','facebook',this.value)" style="width:100%; padding:8px 10px; border:1px solid var(--rule); border-radius:6px; font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--wine);">
+      </div>
+    </div>
+    <div class="criterio-note" style="margin:-8px 0 14px 0;">Questo è il tag che verrà ripreso automaticamente nella pagina "Crediti" di ogni matrimonio in cui lavori.</div>
 
     <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:14px 0 6px 0;">Profili social</div>
     ${(f.social||[]).map((s,i)=>`
