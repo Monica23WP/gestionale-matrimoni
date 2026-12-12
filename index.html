@@ -1181,6 +1181,16 @@ function normalizeWedding(w){
     if(!g.transferCR) g.transferCR = {data:'', ora:''};
     if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:''};
   });
+  if(!w.agenda) w.agenda = [];
+  w.agenda.forEach(a=>{
+    if(a.tipo===undefined) a.tipo = 'appuntamento';
+    if(a.ora===undefined) a.ora = '';
+    if(a.fornitoreRef===undefined) a.fornitoreRef = '';
+    if(a.pagamentoTipo===undefined) a.pagamentoTipo = '';
+    if(a.importo===undefined) a.importo = 0;
+    if(a.note===undefined) a.note = '';
+    if(a.fatto===undefined) a.fatto = false;
+  });
   if(!w.indirizzi) w.indirizzi = {casaSposa:'', casaSposo:'', chiesa:'', location:'', tempoSposaChiesa:'', tempoSposoChiesa:'', tempoChiesaLocation:''};
   if(!w.cerimoniaDati) w.cerimoniaDati = {genitoriSposa:'', genitoriSposo:'', testimoniSposa:'', testimoniSposo:''};
   if(!w.moodboard) w.moodboard = { palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} };
@@ -1387,10 +1397,11 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
   window.open(mailto, '_blank');
 }
 
-const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
+const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
   {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
   {id:'timelinegenerale', label:'Timeline Generale'},
+  {id:'agenda', label:'Agenda Appuntamenti'},
   {group:'Money', items:[['budget','Budget'],['pagamenti','Pagamenti']]},
   {group:'Gestione', items:[['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti']]},
   {group:'Design', items:[['moodboard','Grafica & Moodboard']]},
@@ -1408,7 +1419,7 @@ function toggleMenuGroup(name){
 function sectionsForRole(role, w){
   if(role==='planner') return PLANNER_SECTIONS;
   if(role==='sposi'){
-    const tabs = [['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori']];
+    const tabs = [['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori'],['agenda','Agenda Appuntamenti']];
     if(w.sposiCanSeeDesign) tabs.push(['moodboard','Grafica & Moodboard']);
     return tabs;
   }
@@ -2250,6 +2261,12 @@ function renderContent(){
     return;
   }
 
+  if(state.subtab==='agenda'){
+    c.innerHTML = renderAgendaScreen(w, state.role==='planner' ? 'planner' : 'sposi');
+    persistWedding(w);
+    return;
+  }
+
   if(state.subtab==='moodboard'){
     if(state.role==='sposi' && !w.sposiCanSeeDesign){
       state.subtab = 'ospiti'; state.guestSubtab='principale';
@@ -2469,6 +2486,8 @@ function renderFornitoreView(w){
         <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">🌧️ Timeline — Piano B in caso di pioggia</h3></div>
         ${renderTaskRows(tasksB)}
       `}
+      <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">📅 Appuntamenti e pagamenti</h3></div>
+      ${renderAgendaScreen(w, 'fornitore', f.ref)}
       <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">Le tue note</h3></div>
       <div class="criterio-note" style="margin-bottom:8px;">Qui puoi lasciare note utili per la wedding planner (es. orari di arrivo, esigenze particolari). Non puoi modificare altro in questa scheda.</div>
       <textarea id="fornitoreNoteInput" rows="3" placeholder="Scrivi qui le tue note..." onchange="updateFornitoreField('${f.ref.replace(/'/g,"\\'")}','note',this.value)" style="width:100%; padding:10px; border:1px solid var(--rule); border-radius:8px; font-family:'Inter',sans-serif; font-size:13px; resize:vertical;">${f.note||''}</textarea>
@@ -2934,6 +2953,136 @@ function renderCreditiScreen(w, readOnly){
     `).join('')}
   `;
 }
+// ============ AGENDA APPUNTAMENTI (appuntamenti con fornitori + scadenze di pagamento) ============
+function toggleAgendaNewPagamentoFields(){
+  const tipo = document.getElementById('agendaNewTipo').value;
+  document.getElementById('agendaNewPagamentoWrap').style.display = tipo==='pagamento' ? 'flex' : 'none';
+}
+function addAgendaEntry(){
+  const w = currentWedding();
+  const data = document.getElementById('agendaNewData').value;
+  if(!data){ alert('Inserisci una data.'); return; }
+  const tipo = document.getElementById('agendaNewTipo').value;
+  const entry = {
+    id: Date.now()+'_'+Math.random().toString(36).slice(2,8),
+    tipo,
+    data,
+    ora: document.getElementById('agendaNewOra').value || '',
+    titolo: document.getElementById('agendaNewTitolo').value.trim() || (tipo==='pagamento' ? 'Pagamento' : 'Appuntamento'),
+    fornitoreRef: document.getElementById('agendaNewFornitore').value || '',
+    pagamentoTipo: tipo==='pagamento' ? document.getElementById('agendaNewPagamentoTipo').value : '',
+    importo: tipo==='pagamento' ? (parseFloat(document.getElementById('agendaNewImporto').value)||0) : 0,
+    note: document.getElementById('agendaNewNote').value || '',
+    fatto: false
+  };
+  if(!w.agenda) w.agenda = [];
+  w.agenda.push(entry);
+  persistWedding(w);
+  renderContent();
+}
+function removeAgendaEntry(id){
+  const w = currentWedding();
+  w.agenda = (w.agenda||[]).filter(a=>a.id!==id);
+  persistWedding(w);
+  renderContent();
+}
+function toggleAgendaFatto(id, checked){
+  const w = currentWedding();
+  const a = (w.agenda||[]).find(x=>x.id===id);
+  if(!a) return;
+  a.fatto = checked;
+  persistWedding(w);
+  renderContent();
+}
+function renderAgendaScreen(w, mode, filterRef){
+  mode = mode || 'planner';
+  const isPlanner = mode==='planner';
+  let entries = (w.agenda||[]).slice();
+  if(mode==='fornitore') entries = entries.filter(a=>a.fornitoreRef===filterRef);
+  entries.sort((a,b)=> (a.data+'T'+(a.ora||'00:00')).localeCompare(b.data+'T'+(b.ora||'00:00')));
+
+  const oggi = new Date(); oggi.setHours(0,0,0,0);
+
+  const formHtml = isPlanner ? `
+    <div class="controls-box no-print" style="margin-bottom:18px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin-bottom:8px;">Nuovo appuntamento o scadenza</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+        <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Data</label><input type="date" id="agendaNewData" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+        <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Ora</label><input type="time" id="agendaNewOra" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+        <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Tipo</label>
+          <select id="agendaNewTipo" onchange="toggleAgendaNewPagamentoFields()" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+            <option value="appuntamento">Appuntamento</option>
+            <option value="pagamento">Pagamento</option>
+          </select>
+        </div>
+        <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Fornitore collegato</label>
+          <select id="agendaNewFornitore" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+            <option value="">— generico —</option>
+            ${(w.fornitori||[]).map(f=>`<option value="${(f.ref||'').replace(/"/g,'&quot;')}">${f.ref} — ${f.nome||f.cat||''}</option>`).join('')}
+          </select>
+        </div>
+        <div style="flex:1; min-width:200px;"><label style="font-size:11px; color:var(--ink-soft); display:block;">Titolo</label><input type="text" id="agendaNewTitolo" placeholder="es. Prova vestito / Acconto fiorista" style="width:100%; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+        <div id="agendaNewPagamentoWrap" style="display:none; gap:10px;">
+          <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Tipo pagamento</label>
+            <select id="agendaNewPagamentoTipo" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+              <option value="acconto">Acconto</option>
+              <option value="saldo">Saldo</option>
+              <option value="altro">Altro</option>
+            </select>
+          </div>
+          <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Importo €</label><input type="number" step="0.01" id="agendaNewImporto" style="width:100px; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+        </div>
+      </div>
+      <div style="margin-top:8px;"><input type="text" id="agendaNewNote" placeholder="Note (facoltative)" style="width:100%; max-width:460px; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+      <button class="btn-mini" style="margin-top:10px;" onclick="addAgendaEntry()">+ Aggiungi</button>
+    </div>
+  ` : '';
+
+  if(!entries.length){
+    return formHtml + `<div class="empty-state">${mode==='fornitore' ? 'Nessun appuntamento o scadenza collegata a te per questo matrimonio.' : 'Nessun appuntamento o scadenza inserita ancora.'}</div>`;
+  }
+
+  const rows = entries.map(a=>{
+    const f = a.fornitoreRef ? (w.fornitori||[]).find(x=>x.ref===a.fornitoreRef) : null;
+    const d = new Date(a.data);
+    const diffGiorni = Math.round((d-oggi)/86400000);
+    let statoHtml;
+    if(a.fatto){
+      statoHtml = `<span class="stamp saldato">fatto</span>`;
+    } else if(diffGiorni<0){
+      statoHtml = `<span class="stamp aperto">scaduto da ${Math.abs(diffGiorni)}g</span>`;
+    } else if(diffGiorni===0){
+      statoHtml = `<span class="stamp acconto">oggi</span>`;
+    } else {
+      statoHtml = `<span style="font-size:12px; color:var(--ink-soft);">tra ${diffGiorni}g</span>`;
+    }
+    const badgeTipo = a.tipo==='pagamento'
+      ? `<span style="font-size:11px; font-weight:700; color:var(--wine); text-transform:uppercase; letter-spacing:.04em;">${a.pagamentoTipo||'pagamento'}${a.importo?' · '+fmtEuro(a.importo):''}</span>`
+      : `<span style="font-size:11px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.04em;">appuntamento</span>`;
+    return `
+      <div class="fornitore-card" style="margin-bottom:10px; ${a.fatto?'opacity:0.55;':''} display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;">
+        <input type="checkbox" ${a.fatto?'checked':''} onchange="toggleAgendaFatto('${a.id}', this.checked)" style="margin-top:4px; width:18px; height:18px; flex-shrink:0;">
+        <div style="flex:1; min-width:200px;">
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <span style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--ink);">${a.data}${a.ora?' · '+a.ora:''}</span>
+            ${badgeTipo}
+            ${statoHtml}
+          </div>
+          <div style="font-size:15px; font-weight:600; color:var(--ink); margin-top:4px; ${a.fatto?'text-decoration:line-through;':''}">${a.titolo}</div>
+          ${f ? `<div style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">${f.cat||''} · ${f.nome||f.ref}</div>` : ''}
+          ${a.note ? `<div style="font-size:12.5px; color:var(--ink-soft); margin-top:4px; font-style:italic;">${a.note}</div>` : ''}
+        </div>
+        ${isPlanner ? `<button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  return formHtml + `
+    <div class="criterio-note" style="margin-bottom:14px;">${mode==='fornitore' ? "I tuoi appuntamenti e le scadenze di pagamento per questo matrimonio. Spunta quando l'hai fatto o pagato." : 'Appuntamenti con i fornitori e scadenze di pagamento di questo matrimonio, in ordine cronologico.'}</div>
+    ${rows}
+  `;
+}
+
 function addFornitoreTelefono(ref){
   const input = document.getElementById('newTelefonoFornitore');
   const tel = input.value.trim();
@@ -4017,7 +4166,7 @@ function renderAll(){
 }
 
 // ============ PERSISTENZA: Firebase (produzione) oppure window.storage (anteprima qui in chat) ============
-const PERSIST_FIELDS = ['names','date','location','chiesa','budgetTotale','budgetStimato','imprevisti','categorie','fornitori','fornitoriEmails','guests','moodboard','tasks','tasksPlanB','rsvpChannel','sposiEmail','sposiCanSeeDesign','sposiFornitoriVisibili','emergencyContacts','timelineRoles','indirizzi','cerimoniaDati'];
+const PERSIST_FIELDS = ['names','date','location','chiesa','budgetTotale','budgetStimato','imprevisti','categorie','fornitori','fornitoriEmails','guests','moodboard','tasks','tasksPlanB','rsvpChannel','sposiEmail','sposiCanSeeDesign','sposiFornitoriVisibili','emergencyContacts','timelineRoles','indirizzi','cerimoniaDati','agenda'];
 
 // ============ INFORMATIVA PRIVACY — testo ripreso dal documento condiviso con Monica (Claude Docs) ============
 // Per aggiornarla: modifica qui sotto e cambia PRIVACY_POLICY_VERSION, così a tutti i fornitori verrà richiesto di accettare di nuovo.
@@ -4936,8 +5085,8 @@ async function persistWedding(w){
     const payload = {};
     let fieldsToSave = PERSIST_FIELDS;
     if(FIREBASE_READY && identity){
-      if(identity.role==='sposi') fieldsToSave = ['guests','rsvpChannel'];
-      else if(identity.role==='fornitore') fieldsToSave = ['fornitori'];
+      if(identity.role==='sposi') fieldsToSave = ['guests','rsvpChannel','agenda'];
+      else if(identity.role==='fornitore') fieldsToSave = ['fornitori','agenda'];
     }
     fieldsToSave.forEach(k=> payload[k] = w[k]);
     if(FIREBASE_READY){
