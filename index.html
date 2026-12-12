@@ -685,11 +685,25 @@
     line-height:1.4; resize:vertical; overflow:hidden; white-space:pre-wrap; word-wrap:break-word;
   }
 
+  .img-zoomable{ cursor:zoom-in; }
+  .img-lightbox-overlay{
+    position:fixed; inset:0; background:rgba(20,16,30,0.88); z-index:9999;
+    display:flex; align-items:center; justify-content:center; padding:30px; box-sizing:border-box;
+    animation:lightboxFadeIn .15s ease-out;
+  }
+  @keyframes lightboxFadeIn{ from{opacity:0;} to{opacity:1;} }
+  .img-lightbox-img{ max-width:100%; max-height:100%; border-radius:6px; box-shadow:0 10px 40px rgba(0,0,0,0.5); cursor:zoom-out; }
+  .img-lightbox-close{
+    position:fixed; top:16px; right:22px; background:none; border:none; color:#fff;
+    font-size:34px; line-height:1; cursor:pointer; font-weight:300;
+  }
+
   @media print{
     *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important; }
     .sidebar, .topbar .role-toggle, #identityBadge, .subnav, .export-toolbar,
     .add-row, .guest-form, .supplier-select-wrap, .mood-subnav, button,
-    input[type=file], .floorplan-hint, #newWeddingBtn, #resetDataBtn { display:none !important; }
+    input[type=file], .floorplan-hint, #newWeddingBtn, #resetDataBtn,
+    .img-lightbox-overlay { display:none !important; }
     /* Il contenuto scorre normalmente dentro un riquadro di altezza fissa (overflow-y:auto):
        in stampa questo tagliava via tutto ciò che stava "sotto" alla parte visibile a schermo
        nel momento della stampa (es. le ultime voci di una lista lunga). Qui si toglie il limite
@@ -1578,12 +1592,15 @@ function renderVetrinaFornitori(w){
             ${(f.video||[]).length ? `
               <div style="margin-top:10px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Video</div>
               <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-                ${f.video.map(v=>`<a href="${v.url}" target="_blank" rel="noopener" style="font-size:12.5px; color:var(--wine);">▶ ${v.titolo||'Video'}</a>`).join('')}
+                ${f.video.map(v=> isDirectVideoUrl(v.url)
+                  ? `<a href="javascript:void(0)" onclick="openVideoLightbox('${(v.url||'').replace(/'/g,"\\'")}')" style="font-size:12.5px; color:var(--wine); cursor:pointer;">▶ ${v.titolo||'Video'}</a>`
+                  : `<a href="${v.url}" target="_blank" rel="noopener" style="font-size:12.5px; color:var(--wine);">▶ ${v.titolo||'Video'}</a>`
+                ).join('')}
               </div>
             ` : ''}
             ${(f.foto||[]).length ? `
               <div style="margin-top:12px; display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px;">
-                ${f.foto.map(foto=>`<img src="${foto}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; border:1px solid var(--rule);">`).join('')}
+                ${f.foto.map(foto=>`<img src="${foto}" class="img-zoomable" onclick="openImageLightbox(this.src)" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; border:1px solid var(--rule);">`).join('')}
               </div>
             ` : (f._soloEssenziale ? '' : `<div class="floorplan-hint" style="margin-top:10px;">Nessuna foto caricata ancora.</div>`)}
             ${f.calendario ? `
@@ -2473,6 +2490,56 @@ function noteRows(text){
 function autoGrowTextarea(el){
   el.style.height = 'auto';
   el.style.height = (el.scrollHeight) + 'px';
+}
+
+// ============ LIGHTBOX FOTO (clic su una foto fornitore per ingrandirla) ============
+function lightboxEscHandler(e){ if(e.key==='Escape') closeImageLightbox(); }
+function openImageLightbox(src){
+  closeImageLightbox();
+  const overlay = document.createElement('div');
+  overlay.className = 'img-lightbox-overlay';
+  const img = document.createElement('img');
+  img.className = 'img-lightbox-img';
+  img.src = src;
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'img-lightbox-close';
+  closeBtn.setAttribute('aria-label','Chiudi');
+  closeBtn.textContent = '×';
+  overlay.appendChild(img);
+  overlay.appendChild(closeBtn);
+  overlay.addEventListener('click', e=>{ if(e.target===overlay || e.target===closeBtn || e.target===img) closeImageLightbox(); });
+  document.body.appendChild(overlay);
+  document.addEventListener('keydown', lightboxEscHandler);
+}
+function closeImageLightbox(){
+  document.querySelectorAll('.img-lightbox-overlay').forEach(el=>el.remove());
+  document.removeEventListener('keydown', lightboxEscHandler);
+}
+
+// Un link "diretto" a un file video (.mp4 ecc.) si può riprodurre dentro l'app; un link a YouTube/Instagram/
+// Vimeo invece è una pagina, non il file, quindi va aperto nella piattaforma stessa (nuova scheda).
+function isDirectVideoUrl(url){
+  return /\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test((url||'').trim());
+}
+function openVideoLightbox(src){
+  closeImageLightbox();
+  const overlay = document.createElement('div');
+  overlay.className = 'img-lightbox-overlay';
+  const video = document.createElement('video');
+  video.className = 'img-lightbox-img';
+  video.src = src;
+  video.controls = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'img-lightbox-close';
+  closeBtn.setAttribute('aria-label','Chiudi');
+  closeBtn.textContent = '×';
+  overlay.appendChild(video);
+  overlay.appendChild(closeBtn);
+  overlay.addEventListener('click', e=>{ if(e.target===overlay || e.target===closeBtn) closeImageLightbox(); });
+  document.body.appendChild(overlay);
+  document.addEventListener('keydown', lightboxEscHandler);
 }
 function tasksStore(w){ return state.timelinePlanB ? w.tasksPlanB : w.tasks; }
 function setTimelinePlan(isPlanB){
@@ -4259,10 +4326,15 @@ function renderMasterFornitorePortfolioEditor(f, isPlannerMode){
     <button class="btn-mini" style="font-size:11px; margin-bottom:16px;" onclick="addMasterFornitoreListItem('${f.id}','social',{piattaforma:'',url:''})">+ Aggiungi profilo social</button>
 
     <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:14px 0 6px 0;">Video dei lavori (link — max 3)</div>
+    <div class="criterio-note" style="margin:0 0 8px 0;">Un link a un file video diretto (.mp4, .mov, .webm...) si riproduce dentro l'app; un link a YouTube/Instagram/Vimeo apre invece la piattaforma.</div>
     ${(f.video||[]).map((v,i)=>`
       <div style="display:flex; gap:8px; margin-bottom:6px; align-items:center;">
         <input type="text" value="${v.titolo||''}" placeholder="es. Matrimonio Rossi" onchange="updateMasterFornitoreListField('${f.id}','video',${i},'titolo',this.value)" style="width:160px; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
-        <input type="text" value="${v.url||''}" placeholder="link YouTube, Instagram, Vimeo..." onchange="updateMasterFornitoreListField('${f.id}','video',${i},'url',this.value)" style="flex:1; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
+        <input type="text" value="${v.url||''}" placeholder="link YouTube, Instagram, Vimeo o link diretto .mp4" onchange="updateMasterFornitoreListField('${f.id}','video',${i},'url',this.value)" style="flex:1; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
+        ${v.url ? (isDirectVideoUrl(v.url)
+            ? `<a href="javascript:void(0)" onclick="openVideoLightbox('${(v.url||'').replace(/'/g,"\\'")}')" style="font-size:12px; color:var(--wine); white-space:nowrap;">▶ anteprima</a>`
+            : `<a href="${v.url}" target="_blank" rel="noopener" style="font-size:12px; color:var(--wine); white-space:nowrap;">↗ apri</a>`
+          ) : ''}
         <button onclick="removeMasterFornitoreListItem('${f.id}','video',${i})" style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:13px;">×</button>
       </div>
     `).join('')}
@@ -4272,7 +4344,7 @@ function renderMasterFornitorePortfolioEditor(f, isPlannerMode){
     <div class="station-grid">
       ${(f.foto||[]).map((foto,i)=>`
         <div class="station-card">
-          <div class="thumb"><img src="${foto}" style="width:100%; height:100%; object-fit:cover;"></div>
+          <div class="thumb"><img src="${foto}" class="img-zoomable" onclick="openImageLightbox(this.src)" style="width:100%; height:100%; object-fit:cover;"></div>
           <button class="remove" onclick="removeMasterFornitoreFoto('${f.id}',${i})">rimuovi</button>
         </div>
       `).join('')}
