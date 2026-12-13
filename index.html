@@ -1180,6 +1180,7 @@ function normalizeWedding(w){
     if(!g.transferHC) g.transferHC = {data:'', ora:''};
     if(!g.transferCR) g.transferCR = {data:'', ora:''};
     if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:''};
+    if(g.postazione===undefined) g.postazione = '';
   });
   if(!w.agenda) w.agenda = [];
   w.agenda.forEach(a=>{
@@ -2031,7 +2032,6 @@ function renderContent(){
       return;
     }
     c.innerHTML = renderFornitoreView(w);
-    persistWedding(w);
     return;
   }
 
@@ -2177,7 +2177,6 @@ function renderContent(){
 
   if(state.subtab==='schede'){
     c.innerHTML = renderSchedeFornitori(w);
-    persistWedding(w);
     return;
   }
 
@@ -2240,19 +2239,16 @@ function renderContent(){
 
   if(state.subtab==='ospiti'){
     c.innerHTML = renderGuestList(w);
-    persistWedding(w);
     return;
   }
 
   if(state.subtab==='transfer'){
     c.innerHTML = renderTransferList(w);
-    persistWedding(w);
     return;
   }
 
   if(state.subtab==='pernottamenti'){
     c.innerHTML = renderPernottamentiList(w);
-    persistWedding(w);
     return;
   }
 
@@ -2263,7 +2259,6 @@ function renderContent(){
 
   if(state.subtab==='agenda'){
     c.innerHTML = renderAgendaScreen(w, state.role==='planner' ? 'planner' : 'sposi');
-    persistWedding(w);
     return;
   }
 
@@ -2271,7 +2266,6 @@ function renderContent(){
     if(state.role==='sposi' && !w.sposiCanSeeDesign){
       state.subtab = 'ospiti'; state.guestSubtab='principale';
       c.innerHTML = renderGuestList(w);
-      persistWedding(w);
       return;
     }
     c.innerHTML = renderMoodboard(w);
@@ -2279,7 +2273,6 @@ function renderContent(){
       if(state.floorplanView==='3d') render3DScene(w.moodboard.floorplan);
       else if(state.role==='planner') attachDrag(w);
     }
-    persistWedding(w);
     return;
   }
 
@@ -2338,7 +2331,6 @@ function renderContent(){
           </table>
         </div>
       `;
-      persistWedding(w);
       return;
     }
 
@@ -2424,7 +2416,6 @@ function renderContent(){
       `}).join('')}
     `;
   }
-  persistWedding(w);
 }
 function setPagamentiView(v){
   state.pagamentiView = v;
@@ -3282,12 +3273,13 @@ function renderPrincipale(w, guests){
     <div style="overflow-x:auto;">
     <table style="min-width:1180px;">
       <thead><tr>
-        <th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>RSVP</th>
+        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>RSVP</th>
         <th>Transfer Aeroporto → Hotel</th><th>Transfer Hotel → Cerimonia</th><th>Transfer Cerimonia → Ricevimento</th><th></th>
       </tr></thead>
       <tbody>
-        ${pairs.map(({g,i:idx})=>`
+        ${pairs.map(({g,i:idx},pos)=>`
           <tr>
+            <td style="color:var(--ink-soft); font-size:11.5px;">${pos+1}</td>
             <td>${g.cognome}</td>
             <td>${g.nome}</td>
             <td>${g.tavolo}</td>
@@ -3451,7 +3443,7 @@ function addGuest(){
     seggiolino: document.getElementById('gSeggiolino').checked,
     carrozzina: document.getElementById('gCarrozzina').checked,
     passeggino: document.getElementById('gPasseggino').checked,
-    rsvp:'in attesa',
+    rsvp:'in attesa', postazione:'',
     transferAH:{data:'',ora:''}, transferHC:{data:'',ora:''}, transferCR:{data:'',ora:''},
   });
   renderContent();
@@ -3462,20 +3454,6 @@ function removeGuest(idx){
   renderContent();
 }
 
-function tableGroupsOf(guests){
-  const groups = {};
-  const order = [];
-  guests.forEach(g=>{
-    if(!groups[g.tavolo]){ groups[g.tavolo]=[]; order.push(g.tavolo); }
-    groups[g.tavolo].push(g);
-  });
-  return {groups, order};
-}
-function seatOf(guests, g){
-  if(g.tipoTavolo==='bambini' || g.tipoTavolo==='staff') return null;
-  const {groups} = tableGroupsOf(guests);
-  return groups[g.tavolo].indexOf(g)+1;
-}
 
 function renderParticolarita(guests){
   if(!guests.length) return `<div class="empty-state">Nessun invitato ancora inserito.</div>`;
@@ -3498,17 +3476,16 @@ function renderParticolarita(guests){
   const intollGroups = Object.values(intollMap).sort((a,b)=>a.label.localeCompare(b.label));
 
   const renderGroupTable = (rows)=>{
-    const sorted = [...rows].sort((a,b)=> a.tavolo.localeCompare(b.tavolo, undefined, {numeric:true}) || (seatOf(guests,a)||0)-(seatOf(guests,b)||0));
+    const sorted = [...rows].sort((a,b)=> a.tavolo.localeCompare(b.tavolo, undefined, {numeric:true}) || (a.postazione||'').localeCompare((b.postazione||''), undefined, {numeric:true}));
     return `
       <table>
         <thead><tr><th>Tavolo</th><th>Postazione</th><th>Cognome</th><th>Nome</th><th>Menu</th><th>Intolleranze / note</th></tr></thead>
         <tbody>
           ${sorted.map(g=>{
-            const seat = seatOf(guests, g);
             return `
             <tr>
               <td>${g.tavolo}</td>
-              <td>${seat ? `<span class="seat-num">${seat}</span>` : '—'}</td>
+              <td>${g.postazione ? `<span class="seat-num">${g.postazione}</span>` : '—'}</td>
               <td>${g.cognome}</td>
               <td>${g.nome}</td>
               <td><span class="menutag ${g.menu}">${MENU_LABELS[g.menu]}</span></td>
@@ -3606,21 +3583,40 @@ function setGuestSortCucina(field){
   renderContent();
 }
 
+function postazioneCell(g, idx){
+  const tipo = g.tipoTavolo;
+  if(tipo==='bambini' || tipo==='staff') return '—';
+  if(tipo==='rotondo'){
+    const ORE = ['12','1','2','3','4','5','6','7','8','9','10','11'];
+    return `
+      <select onchange="updateGuestPostazione(${idx},this.value)" style="border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;">
+        <option value="" ${!g.postazione?'selected':''}>—</option>
+        ${ORE.map(o=>`<option value="Ore ${o}" ${g.postazione==='Ore '+o?'selected':''}>Ore ${o}</option>`).join('')}
+      </select>
+    `;
+  }
+  // serpentina / imperiale / a bruco: nessun riferimento univoco, si descrive a mano
+  return `<input type="text" value="${(g.postazione||'').replace(/"/g,'&quot;')}" placeholder="es. lato sposi, albero ulivo..." onchange="updateGuestPostazione(${idx},this.value)" style="width:160px; font-size:11.5px; padding:4px 6px; border:1px solid var(--rule); border-radius:6px;">`;
+}
+function updateGuestPostazione(idx, value){
+  currentWedding().guests[idx].postazione = value;
+  persistWedding(currentWedding());
+}
 function renderSala(guests){
   if(!guests.length) return `<div class="empty-state">Nessun invitato ancora inserito.</div>`;
   const groups = {};
   const order = [];
-  guests.forEach(g=>{
+  guests.forEach((g,idx)=>{
     if(!groups[g.tavolo]){ groups[g.tavolo]=[]; order.push(g.tavolo); }
-    groups[g.tavolo].push(g);
+    groups[g.tavolo].push({g,idx});
   });
   return `
     <div class="criterio-note">
-      <b>Criterio di numerazione postazioni:</b> nei tavoli rotondi la postazione 1 è il posto più vicino alla pista/tavolo sposi, poi si prosegue in senso orario. Nei tavoli imperiali e a serpentina la numerazione segue il percorso fisico del cameriere lungo il tavolo, da un'estremità all'altra. Il tavolo bambini e il tavolo staff non seguono una postazione fissa.
+      <b>Criterio postazioni:</b> nei tavoli rotondi si indica l'ora di riferimento (come su un orologio, con le 12 verso la pista/tavolo sposi). Nei tavoli imperiali, a serpentina o a bruco non c'è un riferimento univoco: si descrive a mano la posizione in sala (es. "lato sposi", "vicino all'albero di ulivo", "lato mare"). Il tavolo bambini e il tavolo staff non seguono una postazione fissa.
     </div>
     ${order.map(tav=>{
       const list = groups[tav];
-      const tipo = list[0].tipoTavolo;
+      const tipo = list[0].g.tipoTavolo;
       return `
       <div class="table-group">
         <div class="table-group-head">
@@ -3628,11 +3624,12 @@ function renderSala(guests){
           <span class="tipo">${TIPO_TAVOLO_LABELS[tipo]} · ${list.length} coperti</span>
         </div>
         <table>
-          <thead><tr><th>Postazione</th><th>Cognome</th><th>Nome</th><th>Esigenze</th></tr></thead>
+          <thead><tr><th>Tavolo</th><th>Postazione</th><th>Cognome</th><th>Nome</th><th>Esigenze</th></tr></thead>
           <tbody>
-            ${list.map((g,i)=>`
+            ${list.map(({g,idx})=>`
               <tr>
-                <td>${(tipo==='bambini'||tipo==='staff') ? '—' : `<span class="seat-num">${i+1}</span>`}</td>
+                <td>${g.tavolo}</td>
+                <td>${postazioneCell(g, idx)}</td>
                 <td>${g.cognome}</td>
                 <td>${g.nome}</td>
                 <td>
@@ -4242,7 +4239,7 @@ if(FIREBASE_READY){
         // che le regole di sicurezza di Firestore usano per far vedere a sposi e fornitori il
         // proprio matrimonio — così basta che la wedding planner apra l'app (cosa che fa comunque
         // ogni volta) e non serve entrare manualmente in ciascun matrimonio uno per uno.
-        weddings.forEach(w=>{ persistWedding(w); });
+        weddings.forEach(w=>{ resyncIdentityFields(w); });
       }
       if(!accessLogged){ accessLogged = true; logAccess(identity, user.email); }
     } else {
@@ -5099,6 +5096,20 @@ async function persistWedding(w){
     console.error('Errore di salvataggio', e);
     setSaveStatus('Salvataggio non riuscito', 'var(--wine)');
   }
+}
+
+// Risincronizza SOLO i campi tecnici usati dalle regole di sicurezza (sposiEmail/fornitoriEmails),
+// mai l'intero matrimonio: usata all'accesso della wedding planner, non deve mai poter sovrascrivere
+// invitati, budget, fornitori ecc. con una copia in memoria eventualmente non aggiornata.
+async function resyncIdentityFields(w){
+  if(!w || !FIREBASE_READY) return;
+  try{
+    w.fornitoriEmails = (w.fornitori||[]).map(f=>(f.email||'').trim().toLowerCase()).filter(Boolean);
+    await db.collection('weddings').doc(w.id).set({
+      sposiEmail: w.sposiEmail || '',
+      fornitoriEmails: w.fornitoriEmails
+    }, {merge:true});
+  }catch(e){ console.error('Errore risincronizzazione identità', e); }
 }
 
 async function loadWedding(w){
