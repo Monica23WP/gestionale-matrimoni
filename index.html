@@ -2982,6 +2982,10 @@ function addAgendaEntry(){
   persistWedding(w);
   renderContent();
 }
+function setAgendaEditing(id){
+  state.agendaEditingId = (state.agendaEditingId===id ? null : id);
+  renderContent();
+}
 function updateAgendaField(id, field, value, rerender){
   const w = currentWedding();
   const a = (w.agenda||[]).find(x=>x.id===id);
@@ -3080,7 +3084,8 @@ function renderAgendaScreen(w, mode, filterRef){
       statoHtml = `<span style="font-size:12px; color:var(--ink-soft);">tra ${diffGiorni}g</span>`;
     }
     let tipoHtml, dataOraHtml, fornitoreHtml, titoloNoteHtml;
-    if(isPlanner){
+    const editing = isPlanner && state.agendaEditingId===a.id;
+    if(editing){
       dataOraHtml = `
         <div style="display:flex; flex-direction:column; gap:3px;">
           <input type="date" value="${a.data}" onchange="updateAgendaField('${a.id}','data',this.value)" style="font-size:11px; padding:3px; border:1px solid var(--rule); border-radius:4px;">
@@ -3145,9 +3150,12 @@ function renderAgendaScreen(w, mode, filterRef){
         <td style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--ink); white-space:nowrap;">${dataOraHtml}</td>
         <td>${fornitoreHtml}</td>
         <td>${tipoHtml}</td>
-        <td style="${a.fatto&&!isPlanner?'text-decoration:line-through;':''}">${titoloNoteHtml}</td>
+        <td style="${a.fatto&&!editing?'text-decoration:line-through;':''}">${titoloNoteHtml}</td>
         <td>${statoHtml}</td>
-        ${isPlanner ? `<td><button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button></td>` : ''}
+        ${isPlanner ? `<td style="white-space:nowrap;">
+          <button class="btn-mini no-print" style="font-size:10.5px;" onclick="setAgendaEditing('${a.id}')">${editing?'fine':'modifica'}</button>
+          <button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button>
+        </td>` : ''}
       </tr>
     `;
   }).join('');
