@@ -1191,6 +1191,8 @@ function normalizeWedding(w){
     if(a.importo===undefined) a.importo = 0;
     if(a.note===undefined) a.note = '';
     if(a.fatto===undefined) a.fatto = false;
+    if(a.modalita===undefined) a.modalita = '';
+    if(a.indirizzo===undefined) a.indirizzo = '';
   });
   if(!w.indirizzi) w.indirizzi = {casaSposa:'', casaSposo:'', chiesa:'', location:'', tempoSposaChiesa:'', tempoSposoChiesa:'', tempoChiesaLocation:''};
   if(!w.cerimoniaDati) w.cerimoniaDati = {genitoriSposa:'', genitoriSposo:'', testimoniSposa:'', testimoniSposo:''};
@@ -2945,15 +2947,22 @@ function renderCreditiScreen(w, readOnly){
   `;
 }
 // ============ AGENDA APPUNTAMENTI (appuntamenti con fornitori + scadenze di pagamento) ============
-function toggleAgendaNewPagamentoFields(){
+function toggleAgendaNewTipoFields(){
   const tipo = document.getElementById('agendaNewTipo').value;
   document.getElementById('agendaNewPagamentoWrap').style.display = tipo==='pagamento' ? 'flex' : 'none';
+  document.getElementById('agendaNewModalitaWrap').style.display = tipo==='appuntamento' ? 'flex' : 'none';
+  if(tipo==='appuntamento') toggleAgendaNewIndirizzoField();
+}
+function toggleAgendaNewIndirizzoField(){
+  const modalita = document.getElementById('agendaNewModalita').value;
+  document.getElementById('agendaNewIndirizzoWrap').style.display = modalita==='presenza' ? 'block' : 'none';
 }
 function addAgendaEntry(){
   const w = currentWedding();
   const data = document.getElementById('agendaNewData').value;
   if(!data){ alert('Inserisci una data.'); return; }
   const tipo = document.getElementById('agendaNewTipo').value;
+  const modalita = tipo==='appuntamento' ? document.getElementById('agendaNewModalita').value : '';
   const entry = {
     id: Date.now()+'_'+Math.random().toString(36).slice(2,8),
     tipo,
@@ -2961,6 +2970,8 @@ function addAgendaEntry(){
     ora: document.getElementById('agendaNewOra').value || '',
     titolo: document.getElementById('agendaNewTitolo').value.trim() || (tipo==='pagamento' ? 'Pagamento' : 'Appuntamento'),
     fornitoreRef: document.getElementById('agendaNewFornitore').value || '',
+    modalita,
+    indirizzo: (modalita==='presenza') ? document.getElementById('agendaNewIndirizzo').value.trim() : '',
     pagamentoTipo: tipo==='pagamento' ? document.getElementById('agendaNewPagamentoTipo').value : '',
     importo: tipo==='pagamento' ? (parseFloat(document.getElementById('agendaNewImporto').value)||0) : 0,
     note: document.getElementById('agendaNewNote').value || '',
@@ -3001,7 +3012,7 @@ function renderAgendaScreen(w, mode, filterRef){
         <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Data</label><input type="date" id="agendaNewData" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
         <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Ora</label><input type="time" id="agendaNewOra" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
         <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Tipo</label>
-          <select id="agendaNewTipo" onchange="toggleAgendaNewPagamentoFields()" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+          <select id="agendaNewTipo" onchange="toggleAgendaNewTipoFields()" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
             <option value="appuntamento">Appuntamento</option>
             <option value="pagamento">Pagamento</option>
           </select>
@@ -3013,6 +3024,18 @@ function renderAgendaScreen(w, mode, filterRef){
           </select>
         </div>
         <div style="flex:1; min-width:200px;"><label style="font-size:11px; color:var(--ink-soft); display:block;">Titolo</label><input type="text" id="agendaNewTitolo" placeholder="es. Prova vestito / Acconto fiorista" style="width:100%; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
+        <div id="agendaNewModalitaWrap" style="display:flex; gap:10px;">
+          <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Modalità</label>
+            <select id="agendaNewModalita" onchange="toggleAgendaNewIndirizzoField()" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+              <option value="video">Video call</option>
+              <option value="presenza">In presenza</option>
+            </select>
+          </div>
+          <div id="agendaNewIndirizzoWrap" style="display:none; flex:1; min-width:220px;">
+            <label style="font-size:11px; color:var(--ink-soft); display:block;">Indirizzo appuntamento</label>
+            <input type="text" id="agendaNewIndirizzo" placeholder="es. Via Roma 12, Taormina" style="width:100%; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+          </div>
+        </div>
         <div id="agendaNewPagamentoWrap" style="display:none; gap:10px;">
           <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Tipo pagamento</label>
             <select id="agendaNewPagamentoTipo" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
@@ -3047,30 +3070,43 @@ function renderAgendaScreen(w, mode, filterRef){
     } else {
       statoHtml = `<span style="font-size:12px; color:var(--ink-soft);">tra ${diffGiorni}g</span>`;
     }
-    const badgeTipo = a.tipo==='pagamento'
-      ? `<span style="font-size:11px; font-weight:700; color:var(--wine); text-transform:uppercase; letter-spacing:.04em;">${a.pagamentoTipo||'pagamento'}${a.importo?' · '+fmtEuro(a.importo):''}</span>`
-      : `<span style="font-size:11px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.04em;">appuntamento</span>`;
+    let tipoHtml;
+    if(a.tipo==='pagamento'){
+      tipoHtml = `<span style="font-size:11px; font-weight:700; color:var(--wine); text-transform:uppercase; letter-spacing:.04em;">${a.pagamentoTipo||'pagamento'}${a.importo?' · '+fmtEuro(a.importo):''}</span>`;
+    } else if(a.modalita==='presenza'){
+      tipoHtml = `
+        <span style="font-size:11px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.04em;">In presenza</span>
+        ${a.indirizzo ? `<div style="font-size:12px; color:var(--ink-soft); margin-top:2px;">${a.indirizzo}</div>` : ''}
+      `;
+    } else {
+      tipoHtml = `<span style="font-size:11px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.04em;">Video call</span>`;
+    }
     return `
-      <div class="fornitore-card" style="margin-bottom:10px; ${a.fatto?'opacity:0.55;':''} display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;">
-        <input type="checkbox" ${a.fatto?'checked':''} onchange="toggleAgendaFatto('${a.id}', this.checked)" style="margin-top:4px; width:18px; height:18px; flex-shrink:0;">
-        <div style="flex:1; min-width:200px;">
-          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <span style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--ink);">${a.data}${a.ora?' · '+a.ora:''}</span>
-            ${badgeTipo}
-            ${statoHtml}
-          </div>
-          <div style="font-size:15px; font-weight:600; color:var(--ink); margin-top:4px; ${a.fatto?'text-decoration:line-through;':''}">${a.titolo}</div>
-          ${f ? `<div style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">${f.cat||''} · ${f.nome||f.ref}</div>` : ''}
-          ${a.note ? `<div style="font-size:12.5px; color:var(--ink-soft); margin-top:4px; font-style:italic;">${a.note}</div>` : ''}
-        </div>
-        ${isPlanner ? `<button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button>` : ''}
-      </div>
+      <tr style="${a.fatto?'opacity:0.55;':''}">
+        <td><input type="checkbox" ${a.fatto?'checked':''} onchange="toggleAgendaFatto('${a.id}', this.checked)" style="width:17px; height:17px;"></td>
+        <td style="font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--ink); white-space:nowrap;">${a.data}${a.ora?' · '+a.ora:''}</td>
+        <td>${f ? `${f.nome||f.ref}${f.cat?`<div style="font-size:11px; color:var(--ink-soft);">${f.cat}</div>`:''}` : '<span style="color:var(--ink-soft);">—</span>'}</td>
+        <td>${tipoHtml}</td>
+        <td style="${a.fatto?'text-decoration:line-through;':''}">
+          <div style="font-weight:600; color:var(--ink);">${a.titolo}</div>
+          ${a.note ? `<div style="font-size:12.5px; color:var(--ink-soft); margin-top:2px; font-style:italic;">${a.note}</div>` : ''}
+        </td>
+        <td>${statoHtml}</td>
+        ${isPlanner ? `<td><button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button></td>` : ''}
+      </tr>
     `;
   }).join('');
 
   return formHtml + `
     <div class="criterio-note" style="margin-bottom:14px;">${mode==='fornitore' ? "I tuoi appuntamenti e le scadenze di pagamento per questo matrimonio. Spunta quando l'hai fatto o pagato." : 'Appuntamenti con i fornitori e scadenze di pagamento di questo matrimonio, in ordine cronologico.'}</div>
-    ${rows}
+    <div style="overflow-x:auto;">
+    <table style="min-width:900px;">
+      <thead><tr>
+        <th></th><th>Data e ora</th><th>Fornitore</th><th>Tipo appuntamento</th><th>Titolo / Note</th><th>Stato</th>${isPlanner?'<th></th>':''}
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    </div>
   `;
 }
 
