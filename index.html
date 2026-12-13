@@ -3282,7 +3282,7 @@ function renderPrincipale(w, guests){
             <td style="color:var(--ink-soft); font-size:11.5px;">${pos+1}</td>
             <td>${g.cognome}</td>
             <td>${g.nome}</td>
-            <td>${g.tavolo}</td>
+            <td><input type="text" value="${(g.tavolo||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'tavolo',this.value)" style="width:90px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td><span class="menutag ${g.menu}">${MENU_LABELS[g.menu]}</span></td>
             <td>${g.intolleranze || '—'}</td>
             <td>
