@@ -2947,6 +2947,14 @@ function renderCreditiScreen(w, readOnly){
   `;
 }
 // ============ AGENDA APPUNTAMENTI (appuntamenti con fornitori + scadenze di pagamento) ============
+function checkAgendaFornitoreEmail(){
+  const sel = document.getElementById('agendaNewFornitore');
+  const warn = document.getElementById('agendaNewFornitoreWarn');
+  if(!sel || !warn) return;
+  const opt = sel.options[sel.selectedIndex];
+  const hasEmail = opt && opt.value && opt.getAttribute('data-email');
+  warn.style.display = (opt && opt.value && !hasEmail) ? 'block' : 'none';
+}
 function toggleAgendaNewTipoFields(){
   const tipo = document.getElementById('agendaNewTipo').value;
   document.getElementById('agendaNewPagamentoWrap').style.display = tipo==='pagamento' ? 'flex' : 'none';
@@ -3031,10 +3039,11 @@ function renderAgendaScreen(w, mode, filterRef){
           </select>
         </div>
         <div><label style="font-size:11px; color:var(--ink-soft); display:block;">Fornitore collegato</label>
-          <select id="agendaNewFornitore" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
+          <select id="agendaNewFornitore" onchange="checkAgendaFornitoreEmail()" style="padding:7px 8px; border:1px solid var(--rule); border-radius:6px;">
             <option value="">— generico —</option>
-            ${(w.fornitori||[]).map(f=>`<option value="${(f.ref||'').replace(/"/g,'&quot;')}">${f.ref} — ${f.nome||f.cat||''}</option>`).join('')}
+            ${(w.fornitori||[]).map(f=>`<option value="${(f.ref||'').replace(/"/g,'&quot;')}" data-email="${(f.email||'').trim()}">${f.ref} — ${f.nome||f.cat||''}</option>`).join('')}
           </select>
+          <div id="agendaNewFornitoreWarn" class="criterio-note" style="display:none; margin-top:6px; color:var(--wine); max-width:260px;">⚠️ Questo fornitore non ha un'email di accesso impostata in questo matrimonio: finché non la aggiungi nella sua scheda, non vedrà questo appuntamento effettuando il login.</div>
         </div>
         <div style="flex:1; min-width:200px;"><label style="font-size:11px; color:var(--ink-soft); display:block;">Titolo</label><input type="text" id="agendaNewTitolo" placeholder="es. Prova vestito / Acconto fiorista" style="width:100%; padding:7px 8px; border:1px solid var(--rule); border-radius:6px;"></div>
         <div id="agendaNewModalitaWrap" style="display:flex; gap:10px;">
