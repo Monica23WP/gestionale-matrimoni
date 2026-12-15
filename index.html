@@ -1173,6 +1173,7 @@ function normalizeWedding(w){
     if(f.sitoWeb===undefined) f.sitoWeb = '';
     if(f.instagram===undefined) f.instagram = '';
     if(f.facebook===undefined) f.facebook = '';
+    if(!f.risposteQuestionario) f.risposteQuestionario = {};
   });
   (w.guests||[]).forEach(g=>{
     if(g.rsvp===undefined) g.rsvp = 'in attesa';
@@ -1562,7 +1563,8 @@ function renderVetrinaFornitori(w){
   const daMatrimonio = (w.fornitori||[]).filter(f=>f.visibileSposi).map(f=>{
     const match = (f.masterLinkId && masterFornitori.find(mf=>mf.id===f.masterLinkId))
       || (f.email ? masterFornitori.find(mf=>mf.email && mf.email.toLowerCase()===f.email.toLowerCase()) : null);
-    return match || { nome:f.ref, categoria:f.cat, contatto:f.contatto||'', sito:'', social:[], video:[], foto:[], _soloEssenziale:true, _note:f.note };
+    const base = match || { nome:f.ref, categoria:f.cat, contatto:f.contatto||'', sito:'', social:[], video:[], foto:[], _soloEssenziale:true, _note:f.note };
+    return { ...base, _localRef: f.ref };
   });
 
   // unione senza duplicati (stesso nome = stesso fornitore)
@@ -1627,6 +1629,7 @@ function renderVetrinaFornitori(w){
               <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:16px 0 6px 0;">Disponibilità</div>
               ${renderReadOnlyMiniCalendar(f.calendario, vy, vm)}
             ` : ''}
+            ${(f._localRef && f.questionario && f.questionario.length) ? renderQuestionarioEditable(f._localRef, f.questionario, (w.fornitori.find(x=>x.ref===f._localRef)||{}).risposteQuestionario) : ''}
           </div>
         `).join('')}
       </div>
@@ -2483,6 +2486,7 @@ function renderFornitoreView(w){
           </tbody>
         </table>
       ` : ''}
+      ${(()=>{ const master = findMasterForFornitore(f); return master ? renderQuestionarioReadonly(master.questionario, f.risposteQuestionario) : ''; })()}
       ${!roleId ? `<div class="empty-state" style="margin-top:14px">La wedding planner non ha ancora collegato questa scheda a una figura della Timeline — la timeline non è ancora visibile.</div>` : `
         <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">☀️ Timeline / cosa fare — giornata regolare</h3></div>
         ${renderTaskRows(tasksA)}
@@ -2811,6 +2815,7 @@ function renderSchedeFornitori(w){
         <input type="text" id="newCampoValore" placeholder="Valore">
         <button onclick="addSchedaCampo('${f.ref}')">+ Aggiungi campo</button>
       </div>
+      ${(()=>{ const master = findMasterForFornitore(f); return master ? renderQuestionarioEditable(f.ref, master.questionario, f.risposteQuestionario) : ''; })()}
     </div>
   `;
 
@@ -4528,7 +4533,7 @@ async function loadAllWeddings(){
 // ============ DISPONIBILITÀ FORNITORI (database parallelo, indipendente dai matrimoni) ============
 const masterFornitori = [];
 
-const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','instagram','facebook','social','video','foto','calendario','brochureUrl'];
+const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','instagram','facebook','social','video','foto','calendario','brochureUrl','questionario'];
 
 async function loadMasterFornitori(){
   if(!FIREBASE_READY) return;
@@ -4542,7 +4547,8 @@ async function loadMasterFornitori(){
         email: data.email||'', sito: data.sito||'', instagram: data.instagram||'', facebook: data.facebook||'',
         social: data.social||[], video: data.video||[],
         foto: data.foto||[], calendario: data.calendario||{},
-        brochureUrl: data.brochureUrl||''
+        brochureUrl: data.brochureUrl||'',
+        questionario: data.questionario||[]
       });
     });
   }catch(e){ console.error('Errore caricamento fornitori globali', e); }
@@ -4576,7 +4582,7 @@ function confirmAddMasterFornitore(){
   const categoria = (catEl ? catEl.value : '').trim() || 'Altro';
   let id = nome.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || ('fornitore-'+Date.now());
   if(masterFornitori.find(f=>f.id===id)) id = id + '-' + Date.now();
-  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', instagram:'', facebook:'', social:[], video:[], foto:[], calendario:{}, brochureUrl:'' };
+  const nuovo = { id, nome, categoria, contatto:'', email:'', sito:'', instagram:'', facebook:'', social:[], video:[], foto:[], calendario:{}, brochureUrl:'', questionario:[] };
   masterFornitori.push(nuovo);
   persistMasterFornitore(nuovo);
   state.selectedMasterFornitore = id;
@@ -4748,9 +4754,92 @@ function renderMasterFornitorePortfolioEditor(f, isPlannerMode){
       ${f.brochureUrl ? `<a href="${f.brochureUrl}" target="_blank" rel="noopener" style="font-size:12.5px; color:var(--wine); text-decoration:underline; white-space:nowrap;">apri</a>` : ''}
     </div>
     <div class="floorplan-hint" style="margin-top:6px;">Carica il file dove preferisci (Google Drive, Dropbox, il tuo sito...) e incolla qui il link di condivisione — nessun caricamento diretto in questo gestionale.</div>
+
+    <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:20px 0 6px 0;">Questionario per gli sposi</div>
+    <div class="criterio-note" style="margin-bottom:10px;">Le domande che scrivi qui sono le stesse per tutti i matrimoni in cui lavori: valgono una volta per tutte. Le risposte, invece, gli sposi (o Monica per loro conto) le danno separatamente per ogni singolo matrimonio.</div>
+    ${(f.questionario||[]).length ? `
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+        ${f.questionario.map(q=>`
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" value="${(q.domanda||'').replace(/"/g,'&quot;')}" onchange="updateMasterFornitoreQuestionText('${f.id}','${q.id}',this.value)" style="flex:1; min-width:220px; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
+            <button onclick="removeMasterFornitoreQuestion('${f.id}','${q.id}')" style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:14px;">×</button>
+          </div>
+        `).join('')}
+      </div>
+    ` : `<div class="floorplan-hint" style="margin-bottom:10px;">Nessuna domanda impostata ancora.</div>`}
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input type="text" id="newMfQuestion_${f.id}" placeholder="es. Avete un primo ballo scelto?" style="flex:1; min-width:220px; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
+      <button class="btn-mini" onclick="addMasterFornitoreQuestion('${f.id}')">+ Aggiungi domanda</button>
+    </div>
   `;
 }
 
+function addMasterFornitoreQuestion(id){
+  const input = document.getElementById('newMfQuestion_'+id);
+  const testo = input ? input.value.trim() : '';
+  if(!testo) return;
+  const f = masterFornitori.find(x=>x.id===id);
+  if(!f) return;
+  if(!f.questionario) f.questionario = [];
+  f.questionario.push({ id: Date.now()+'_'+Math.random().toString(36).slice(2,6), domanda: testo });
+  persistMasterFornitore(f);
+  renderContent();
+}
+function removeMasterFornitoreQuestion(id, qId){
+  const f = masterFornitori.find(x=>x.id===id);
+  if(!f) return;
+  f.questionario = (f.questionario||[]).filter(q=>q.id!==qId);
+  persistMasterFornitore(f);
+  renderContent();
+}
+function updateMasterFornitoreQuestionText(id, qId, value){
+  const f = masterFornitori.find(x=>x.id===id);
+  if(!f) return;
+  const q = (f.questionario||[]).find(x=>x.id===qId);
+  if(!q) return;
+  q.domanda = value;
+  persistMasterFornitore(f);
+}
+function updateFornitoreRispostaQuestionario(ref, qId, value){
+  const w = currentWedding();
+  const f = w.fornitori.find(x=>x.ref===ref);
+  if(!f) return;
+  if(!f.risposteQuestionario) f.risposteQuestionario = {};
+  f.risposteQuestionario[qId] = value;
+  persistWedding(w);
+}
+function renderQuestionarioEditable(ref, questionario, risposte){
+  if(!questionario || !questionario.length) return '';
+  risposte = risposte || {};
+  return `
+    <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">Questionario fornitore</h3></div>
+    <div class="criterio-note" style="margin-bottom:10px;">Domande impostate dal fornitore nel suo profilo generale (o da te su sua indicazione) — qui inserisci le risposte specifiche per questo matrimonio.</div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      ${questionario.map(q=>`
+        <div>
+          <label style="font-size:12.5px; font-weight:600; color:var(--ink); display:block; margin-bottom:4px;">${q.domanda}</label>
+          <input type="text" value="${(risposte[q.id]||'').replace(/"/g,'&quot;')}" onchange="updateFornitoreRispostaQuestionario('${ref}','${q.id}',this.value)" style="width:100%; max-width:420px; padding:7px 9px; border:1px solid var(--rule); border-radius:6px;">
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+function renderQuestionarioReadonly(questionario, risposte){
+  if(!questionario || !questionario.length) return '';
+  risposte = risposte || {};
+  return `
+    <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">Il tuo questionario</h3></div>
+    <div class="criterio-note" style="margin-bottom:10px;">Le domande le hai impostate tu nel tuo profilo generale — qui vedi le risposte date dagli sposi (o da Monica per loro conto) per questo matrimonio.</div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      ${questionario.map(q=>`
+        <div>
+          <div style="font-size:12.5px; font-weight:600; color:var(--ink);">${q.domanda}</div>
+          <div style="font-size:13px; color:${risposte[q.id]?'var(--ink)':'var(--ink-soft)'}; margin-top:2px; ${risposte[q.id]?'':'font-style:italic;'}">${risposte[q.id] || 'Nessuna risposta ancora'}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
 function updateMasterFornitoreListField(id, listField, idx, field, value){
   const f = masterFornitori.find(x=>x.id===id);
   if(!f || !f[listField]) return;
@@ -5320,7 +5409,7 @@ async function persistWedding(w){
     const payload = {};
     let fieldsToSave = PERSIST_FIELDS;
     if(FIREBASE_READY && identity){
-      if(identity.role==='sposi') fieldsToSave = ['guests','rsvpChannel','agenda'];
+      if(identity.role==='sposi') fieldsToSave = ['guests','rsvpChannel','agenda','fornitori'];
       else if(identity.role==='fornitore') fieldsToSave = ['fornitori','agenda'];
     }
     fieldsToSave.forEach(k=> payload[k] = w[k]);
