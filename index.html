@@ -2998,6 +2998,45 @@ function addAgendaEntry(){
   persistWedding(w);
   renderContent();
 }
+function waDigits(raw){
+  let d = (raw||'').replace(/[^\d]/g,'');
+  d = d.replace(/^0+/,''); // toglie eventuali 0 iniziali digitati per sbaglio
+  if(d.length<=10) d = '39'+d; // assume numero italiano se non c'è già un prefisso internazionale
+  return d;
+}
+function buildAgendaWhatsappText(w, a){
+  const dataFmt = a.data ? new Date(a.data+'T00:00:00').toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long'}) : a.data;
+  let modalitaLine;
+  if(a.tipo==='pagamento'){
+    modalitaLine = `💶 ${a.pagamentoTipo||'Pagamento'}${a.importo?' — '+fmtEuro(a.importo):''}`;
+  } else if(a.modalita==='presenza'){
+    modalitaLine = `📍 In presenza${a.indirizzo?' — '+a.indirizzo:''}`;
+  } else {
+    modalitaLine = `💻 Video call`;
+  }
+  let msg = `Ciao! Ti confermo l'appuntamento per il matrimonio di ${w.names}:\n\n`;
+  msg += `📅 ${dataFmt}${a.ora?' alle '+a.ora:''}\n`;
+  msg += `${modalitaLine}\n`;
+  msg += `📝 ${a.titolo}\n`;
+  if(a.note) msg += `\n${a.note}\n`;
+  msg += `\nA presto!`;
+  return msg;
+}
+function sendAgendaWhatsapp(id){
+  const w = currentWedding();
+  const a = (w.agenda||[]).find(x=>x.id===id);
+  if(!a) return;
+  const f = a.fornitoreRef ? (w.fornitori||[]).find(x=>x.ref===a.fornitoreRef) : null;
+  const tel = (f && f.telefoni && f.telefoni.length) ? f.telefoni[0] : '';
+  const msg = buildAgendaWhatsappText(w, a);
+  const url = tel
+    ? `https://wa.me/${waDigits(tel)}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  if(!tel){
+    alert('Nessun numero di telefono salvato per questo fornitore in questo matrimonio: si aprirà WhatsApp senza un contatto preselezionato, scegli tu il destinatario.');
+  }
+  window.open(url, '_blank');
+}
 function setAgendaEditing(id){
   state.agendaEditingId = (state.agendaEditingId===id ? null : id);
   renderContent();
@@ -3234,6 +3273,7 @@ function renderAgendaScreen(w, mode, filterRef){
         <td style="${a.fatto&&!editing?'text-decoration:line-through;':''}">${titoloNoteHtml}</td>
         <td>${statoHtml}</td>
         ${isPlanner ? `<td style="white-space:nowrap;">
+          ${a.fornitoreRef ? `<button class="btn-mini no-print" style="font-size:10.5px;" onclick="sendAgendaWhatsapp('${a.id}')" title="Invia riepilogo su WhatsApp">📲</button>` : ''}
           <button class="btn-mini no-print" style="font-size:10.5px;" onclick="setAgendaEditing('${a.id}')">${editing?'fine':'modifica'}</button>
           <button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button>
         </td>` : ''}
