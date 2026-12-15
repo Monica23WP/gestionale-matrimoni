@@ -1193,6 +1193,7 @@ function normalizeWedding(w){
     if(a.fatto===undefined) a.fatto = false;
     if(a.modalita===undefined) a.modalita = '';
     if(a.indirizzo===undefined) a.indirizzo = '';
+    if(a.whatsappInviato===undefined) a.whatsappInviato = false;
   });
   if(!w.indirizzi) w.indirizzi = {casaSposa:'', casaSposo:'', chiesa:'', location:'', tempoSposaChiesa:'', tempoSposoChiesa:'', tempoChiesaLocation:''};
   if(!w.cerimoniaDati) w.cerimoniaDati = {genitoriSposa:'', genitoriSposo:'', testimoniSposa:'', testimoniSposo:''};
@@ -2991,7 +2992,8 @@ function addAgendaEntry(){
     pagamentoTipo: tipo==='pagamento' ? document.getElementById('agendaNewPagamentoTipo').value : '',
     importo: tipo==='pagamento' ? (parseFloat(document.getElementById('agendaNewImporto').value)||0) : 0,
     note: document.getElementById('agendaNewNote').value || '',
-    fatto: false
+    fatto: false,
+    whatsappInviato: false
   };
   if(!w.agenda) w.agenda = [];
   w.agenda.push(entry);
@@ -3036,6 +3038,17 @@ function sendAgendaWhatsapp(id){
     alert('Nessun numero di telefono salvato per questo fornitore in questo matrimonio: si aprirà WhatsApp senza un contatto preselezionato, scegli tu il destinatario.');
   }
   window.open(url, '_blank');
+  a.whatsappInviato = true;
+  persistWedding(w);
+  renderContent();
+}
+function toggleAgendaWhatsappInviato(id, checked){
+  const w = currentWedding();
+  const a = (w.agenda||[]).find(x=>x.id===id);
+  if(!a) return;
+  a.whatsappInviato = checked;
+  persistWedding(w);
+  renderContent();
 }
 function setAgendaEditing(id){
   state.agendaEditingId = (state.agendaEditingId===id ? null : id);
@@ -3273,7 +3286,12 @@ function renderAgendaScreen(w, mode, filterRef){
         <td style="${a.fatto&&!editing?'text-decoration:line-through;':''}">${titoloNoteHtml}</td>
         <td>${statoHtml}</td>
         ${isPlanner ? `<td style="white-space:nowrap;">
-          ${a.fornitoreRef ? `<button class="btn-mini no-print" style="font-size:10.5px;" onclick="sendAgendaWhatsapp('${a.id}')" title="Invia riepilogo su WhatsApp">📲</button>` : ''}
+          ${a.fornitoreRef ? `
+            <button class="btn-mini no-print" style="font-size:10.5px;" onclick="sendAgendaWhatsapp('${a.id}')" title="Invia riepilogo su WhatsApp">📲</button>
+            <label class="no-print" style="font-size:10.5px; color:${a.whatsappInviato?'var(--sage)':'var(--ink-soft)'}; display:inline-flex; align-items:center; gap:3px; cursor:pointer; margin-right:4px;" title="Spunta se hai già inviato il messaggio WhatsApp">
+              <input type="checkbox" ${a.whatsappInviato?'checked':''} onchange="toggleAgendaWhatsappInviato('${a.id}', this.checked)" style="width:13px; height:13px;">${a.whatsappInviato?'✓ inviato':'inviato?'}
+            </label>
+          ` : ''}
           <button class="btn-mini no-print" style="font-size:10.5px;" onclick="setAgendaEditing('${a.id}')">${editing?'fine':'modifica'}</button>
           <button class="btn-mini no-print" style="font-size:10.5px;" onclick="removeAgendaEntry('${a.id}')">rimuovi</button>
         </td>` : ''}
