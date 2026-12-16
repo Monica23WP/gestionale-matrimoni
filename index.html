@@ -702,7 +702,7 @@
     *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important; }
     .sidebar, .topbar .role-toggle, #identityBadge, .subnav, .export-toolbar,
     .add-row, .guest-form, .supplier-select-wrap, .mood-subnav, button,
-    input[type=file], .floorplan-hint, #newWeddingBtn, #resetDataBtn,
+    input[type=file], .floorplan-hint, #newWeddingBtn,
     .img-lightbox-overlay { display:none !important; }
     /* Il contenuto scorre normalmente dentro un riquadro di altezza fissa (overflow-y:auto):
        in stampa questo tagliava via tutto ciò che stava "sotto" alla parte visibile a schermo
@@ -862,7 +862,6 @@
     <div class="sidebar-foot">
       <div id="saveStatus" style="margin-top:0; font-size:10.5px; color:var(--sage);">● Dati salvati</div>
       <div id="authStatus" style="margin-top:6px; font-size:10.5px; color:var(--ink-soft);"></div>
-      <button id="resetDataBtn" onclick="resetAllData()" style="margin-top:8px; font-size:10.5px; color:var(--wine); background:none; border:1px dashed var(--wine); border-radius:6px; padding:5px 8px; cursor:pointer;">Reimposta ai dati di partenza</button>
     </div>
   </aside>
 
@@ -5627,16 +5626,6 @@ async function loadWedding(w){
   }
 }
 
-async function resetAllData(){
-  if(!confirm('Vuoi davvero riportare tutti i matrimoni ai dati di partenza? Le modifiche salvate andranno perse.')) return;
-  if(FIREBASE_READY){
-    for(const w of weddings){ try{ await db.collection('weddings').doc(w.id).delete(); }catch(e){} }
-  } else if(HAS_STORAGE){
-    for(const w of weddings){ try{ await window.storage.delete('wedding:'+w.id, true); }catch(e){} }
-  }
-  location.reload();
-}
-
 // ============ LOGIN UNICO (planner, fornitore, sposi — determinato dall'email) ============
 async function doLogin(){
   const email = document.getElementById('loginEmail').value.trim();
@@ -5667,7 +5656,6 @@ function renderSidebarFoot(){
     }
     const isPlanner = identity && identity.role==='planner';
     const nb = document.getElementById('newWeddingBtn'); if(nb) nb.style.display = isPlanner ? '' : 'none';
-    const rb = document.getElementById('resetDataBtn'); if(rb) rb.style.display = isPlanner ? '' : 'none';
     const amb = document.getElementById('appModeToggleBtn'); if(amb && state.appMode!=='disponibilita' && state.appMode!=='home') amb.style.display = isPlanner ? '' : 'none';
   }
   if(!el) return;
