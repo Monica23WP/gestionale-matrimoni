@@ -1242,7 +1242,8 @@ const DASH_ICONS = {
   calendarCheck: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="13" height="12" rx="2"/><path d="M2.5 7h13M6 2v3M12 2v3"/><path d="M6.5 11.3 8 12.8l3.5-3.5"/></svg>',
   alertTriangle: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.8 16 14.8H2L9 2.8Z"/><path d="M9 7.3v3.3"/><path d="M9 13.1v.3" stroke-width="2.2"/></svg>',
   helpCircle: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6.5"/><path d="M7.2 7.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3v.3"/><path d="M9 12.5v.3" stroke-width="2.2"/></svg>',
-  chart: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M9 6.5v7.5M14 3v11"/></svg>'
+  chart: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M9 6.5v7.5M14 3v11"/></svg>',
+  cloudRain: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9.5a3 3 0 0 1 .3-5.9 4 4 0 0 1 7.6 1.1A2.8 2.8 0 0 1 13 9.8H5.8"/><path d="M6 12.3v1.4M9 12.3v1.4M12 12.3v1.4"/></svg>'
 };
 function menuIconHtml(key){
   const svg = MENU_ICONS[key];
@@ -2799,9 +2800,9 @@ function renderFornitoreView(w){
       ` : ''}
       ${(()=>{ const master = findMasterForFornitore(f); return master ? renderQuestionarioReadonly(master.questionario, f.risposteQuestionario) : ''; })()}
       ${!roleId ? `<div class="empty-state" style="margin-top:14px">La wedding planner non ha ancora collegato questa scheda a una figura della Timeline — la timeline non è ancora visibile.</div>` : `
-        <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">☀️ Timeline / cosa fare — giornata regolare</h3></div>
+        <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px"><span class="dash-icon">${MENU_ICONS.timeline}</span>Timeline / cosa fare — giornata regolare</h3></div>
         ${renderTaskRows(tasksA)}
-        <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">🌧️ Timeline — Piano B in caso di pioggia</h3></div>
+        <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px"><span class="dash-icon">${DASH_ICONS.cloudRain}</span>Timeline — Piano B in caso di pioggia</h3></div>
         ${renderTaskRows(tasksB)}
       `}
       <div class="criterio-note" style="margin-top:18px;">I tuoi appuntamenti e scadenze di pagamento per questo matrimonio sono raccolti, insieme a quelli di tutti gli altri matrimoni a cui lavori, nella sezione "📅 Agenda appuntamenti" nel menu a sinistra.</div>
