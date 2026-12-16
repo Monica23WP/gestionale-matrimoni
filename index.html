@@ -3781,7 +3781,10 @@ function saveRsvpChannel(){
 }
 function saveSposiEmail(){
   const w = currentWedding();
-  w.sposiEmail = document.getElementById('sposiEmailInput').value.trim();
+  // Minuscolo sempre: le regole di sicurezza e il caricamento dei matrimoni confrontano
+  // l'email in modo esatto, quindi anche una sola lettera maiuscola di differenza
+  // impedirebbe allo sposo/a di accedere ai propri dati.
+  w.sposiEmail = document.getElementById('sposiEmailInput').value.trim().toLowerCase();
   persistWedding(w);
   renderContent();
 }
@@ -4634,9 +4637,29 @@ if(FIREBASE_READY){
 async function loadAllWeddings(){
   if(FIREBASE_READY){
     try{
-      const snap = await db.collection('weddings').get();
+      // La regola di lettura su Firestore ora permette a ciascun utente di leggere SOLO i propri
+      // matrimoni (planner: tutti; sposi: il proprio via sposiEmail; fornitore: quelli a cui è
+      // assegnato via fornitoriEmails). Una richiesta generica "dammi tutti i matrimoni" verrebbe
+      // quindi rifiutata in blocco per chiunque non sia la wedding planner: per questo la richiesta
+      // a Firestore deve già essere mirata, qui lato codice, allo stesso modo della regola.
+      const myEmail = (currentUser && currentUser.email || '').trim().toLowerCase();
+      const isPlanner = PLANNER_EMAILS.map(e=>e.trim().toLowerCase()).includes(myEmail);
+      let docs = [];
+      if(isPlanner){
+        const snap = await db.collection('weddings').get();
+        docs = snap.docs;
+      } else {
+        const [bySposi, byFornitore] = await Promise.all([
+          db.collection('weddings').where('sposiEmail','==', myEmail).get(),
+          db.collection('weddings').where('fornitoriEmails','array-contains', myEmail).get()
+        ]);
+        const seen = new Map();
+        bySposi.forEach(d=>seen.set(d.id, d));
+        byFornitore.forEach(d=>seen.set(d.id, d));
+        docs = Array.from(seen.values());
+      }
       const foundIds = [];
-      snap.forEach(doc=>{
+      docs.forEach(doc=>{
         foundIds.push(doc.id);
         let w = weddings.find(x=>x.id===doc.id);
         if(!w){
@@ -4654,9 +4677,13 @@ async function loadAllWeddings(){
         PERSIST_FIELDS.forEach(k=>{ if(data[k]!==undefined) w[k] = data[k]; });
         normalizeWedding(w);
       });
-      // i matrimoni di partenza che non hanno ancora un documento proprio su Firestore: li creiamo ora
-      for(const w of weddings){
-        if(!foundIds.includes(w.id)) await persistWedding(w);
+      // i matrimoni di partenza che non hanno ancora un documento proprio su Firestore: li creiamo ora.
+      // Solo la wedding planner può farlo: uno sposo o un fornitore non devono mai poter creare un
+      // matrimonio nuovo semplicemente aprendo l'app.
+      if(isPlanner){
+        for(const w of weddings){
+          if(!foundIds.includes(w.id)) await persistWedding(w);
+        }
       }
     }catch(e){ console.error('Errore caricamento elenco matrimoni', e); }
   } else if(HAS_STORAGE){
@@ -5565,9 +5592,12 @@ async function persistWedding(w){
 async function resyncIdentityFields(w){
   if(!w || !FIREBASE_READY) return;
   try{
+    // Sempre minuscolo: sono i campi che Firestore confronta in modo esatto (sia nelle regole
+    // di sicurezza sia nelle query di caricamento) con l'email di login dell'utente.
+    w.sposiEmail = (w.sposiEmail || '').trim().toLowerCase();
     w.fornitoriEmails = (w.fornitori||[]).map(f=>(f.email||'').trim().toLowerCase()).filter(Boolean);
     await db.collection('weddings').doc(w.id).set({
-      sposiEmail: w.sposiEmail || '',
+      sposiEmail: w.sposiEmail,
       fornitoriEmails: w.fornitoriEmails
     }, {merge:true});
   }catch(e){ console.error('Errore risincronizzazione identità', e); }
