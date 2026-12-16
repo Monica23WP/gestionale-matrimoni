@@ -1202,6 +1202,7 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
 
 const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
+  {id:'riepilogo', label:'Riepilogo'},
   {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
   {id:'timelinegenerale', label:'Timeline Generale'},
   {id:'agenda', label:'Agenda Appuntamenti'},
@@ -1213,6 +1214,7 @@ const PLANNER_MENU = [
 // Icone lineari per il menu laterale: semplici, in un unico stile, colore ereditato
 // automaticamente dal testo (currentColor) così seguono già il tema chiaro/scuro.
 const MENU_ICONS = {
+  riepilogo: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.2"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1.2"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1.2"/><rect x="10" y="10" width="5.5" height="5.5" rx="1.2"/></svg>',
   Fornitori: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5V14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5"/><path d="M1.5 6.5h15L15 3H3L1.5 6.5Z"/><path d="M7 9.5h4"/></svg>',
   schede: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="13" height="13" rx="2"/><path d="M5.5 6.5h7M5.5 9h7M5.5 11.5h4"/></svg>',
   timeline: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5V9l3 2"/></svg>',
@@ -1833,6 +1835,46 @@ function dashRow(i, subtab, label, right, rightColor){
     <span style="white-space:nowrap; ${rightColor?`color:${rightColor};`:'color:var(--ink-soft);'}">${right||''}</span>
   </div>`;
 }
+// Griglia di accesso rapido alle sezioni del matrimonio: solo un modo più visivo per raggiungere
+// le stesse schede già presenti nel menu a sinistra. Nessuna funzione nuova, nessun dato nuovo.
+function renderRiepilogoScreen(w){
+  const totSpeso = w.categorie.reduce((a,cat)=>a+cat.speso,0);
+  const tiles = [
+    ['fornitori','Fornitori', MENU_ICONS.Fornitori],
+    ['budget','Budget', MENU_ICONS.budget],
+    ['moodboard','Grafica & Moodboard', MENU_ICONS.moodboard],
+    ['ospiti','Lista Invitati', MENU_ICONS.ospiti],
+    ['transfer','Lista Transfer', MENU_ICONS.transfer],
+    ['pernottamenti','Lista Pernottamenti', MENU_ICONS.pernottamenti],
+    ['agenda','Agenda Appuntamenti', MENU_ICONS.agenda],
+    ['timelinegenerale','Timeline Generale', MENU_ICONS.timelinegenerale],
+    ['documenti','Documenti', MENU_ICONS.documenti],
+    ['pagamenti','Pagamenti', MENU_ICONS.pagamenti],
+    ['accessi','Registro Accessi', MENU_ICONS.accessi]
+  ];
+  return `
+    <div style="max-width:880px;">
+      <div class="cards" style="grid-template-columns:repeat(2,1fr); margin-bottom:24px;">
+        <div class="card">
+          <div class="label">Budget speso</div>
+          <div class="value">${fmtEuro(totSpeso)}</div>
+        </div>
+        <div class="card">
+          <div class="label">Invitati</div>
+          <div class="value">${w.guests.length}</div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;">
+        ${tiles.map(([id,label,icon])=>`
+          <div onclick="setSubtab('${id}')" style="cursor:pointer; background:#fff; border:1px solid var(--rule); border-radius:10px; padding:18px 12px; text-align:center;">
+            <div style="color:var(--ink); margin-bottom:8px; display:flex; justify-content:center;">${icon ? icon.replace('width="16" height="16"','width="24" height="24"') : ''}</div>
+            <div style="font-size:12.5px; color:var(--ink); font-weight:600;">${label}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
 function renderDashboard(){
   const d = computeDashboardData();
   const oggiLabel = new Date().toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
@@ -2314,6 +2356,11 @@ function renderContent(){
       return;
     }
     c.innerHTML = renderFornitoreView(w);
+    return;
+  }
+
+  if(state.subtab==='riepilogo'){
+    c.innerHTML = renderRiepilogoScreen(w);
     return;
   }
 
