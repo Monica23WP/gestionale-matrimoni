@@ -285,12 +285,15 @@
     margin-bottom:28px;
   }
   .card{
+    position:relative;
     background:#FFFFFF;
     border:1px solid var(--rule);
     border-radius:10px;
     padding:16px 18px;
   }
-  .card .label{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); margin-bottom:6px;}
+  .card-icon{ position:absolute; top:14px; right:14px; color:var(--gold); opacity:.6; }
+  .card-icon svg{ display:block; }
+  .card .label{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; padding-right:24px;}
   .card .value{ font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:700; color:var(--ink);}
   .card.warn .value{ color:var(--wine); }
   .card.ok .value{ color:var(--sage); }
@@ -1228,6 +1231,11 @@ const MENU_ICONS = {
   fornitoriVetrina: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5V14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5"/><path d="M1.5 6.5h15L15 3H3L1.5 6.5Z"/><path d="M7 9.5h4"/></svg>',
   fornitore: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.3" r="3"/><path d="M3.5 15.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3"/></svg>'
 };
+// Icone un po' più grandi per le card della dashboard (stesso stile lineare del menu).
+const DASH_ICONS = {
+  heart: '<svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15.5c-3-1.9-6.3-4.4-6.3-7.8a3.7 3.7 0 0 1 6.3-2.6 3.7 3.7 0 0 1 6.3 2.6c0 3.4-3.3 5.9-6.3 7.8Z"/></svg>',
+  bell: '<svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.8a4 4 0 0 0-4 4v2.3c0 .8-.3 1.6-.9 2.2L3 12.5h12l-1.1-1.2a3.1 3.1 0 0 1-.9-2.2V6.8a4 4 0 0 0-4-4Z"/><path d="M7.3 14.8a1.8 1.8 0 0 0 3.4 0"/></svg>'
+};
 function menuIconHtml(key){
   const svg = MENU_ICONS[key];
   return svg ? `<span class="menu-icon">${svg}</span>` : '';
@@ -1827,18 +1835,22 @@ function renderDashboard(){
   const kpiCards = `
     <div class="cards">
       <div class="card" onclick="toggleHomeExpand('matrimoni')" style="cursor:pointer;">
+        <span class="card-icon">${DASH_ICONS.heart}</span>
         <div class="label">Matrimoni in gestione</div>
         <div class="value">${weddings.length}</div>
       </div>
       <div class="card" ${d.prossimo?`onclick="dashboardGoWedding(${d.prossimo.i},'budget')" style="cursor:pointer;"`:''}>
+        <span class="card-icon">${MENU_ICONS.agenda}</span>
         <div class="label">Prossimo matrimonio</div>
         <div class="value" style="font-size:16px;">${d.prossimo ? d.prossimo.w.names : '—'}</div>
       </div>
       <div class="card ${d.prossimo && d.prossimo.diff<=14 ? 'warn' : 'ok'}">
+        <span class="card-icon">${MENU_ICONS.timeline}</span>
         <div class="label">Giorni mancanti</div>
         <div class="value">${d.prossimo ? d.prossimo.diff : '—'}</div>
       </div>
       <div class="card ${d.attivitaUrgenti.length?'warn':'ok'}">
+        <span class="card-icon">${DASH_ICONS.bell}</span>
         <div class="label">Appuntamenti oggi</div>
         <div class="value">${d.appuntamentiOggi.length}</div>
       </div>
