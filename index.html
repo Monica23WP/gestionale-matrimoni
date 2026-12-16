@@ -658,15 +658,17 @@
 
   /* ============ DISPONIBILITÀ FORNITORI (calendario) ============ */
   .mf-list-item{
+    /* Questa scheda ha sempre sfondo bianco, anche dentro al menu scuro: per questo i suoi colori
+       di testo sono fissi (non seguono il tema scuro del menu), così restano sempre leggibili. */
     cursor:pointer; padding:10px 12px; margin-bottom:6px; border-radius:8px;
-    border:1px solid var(--rule); background:#FFFFFF; position:relative;
+    border:1px solid #DCE5EF; background:#FFFFFF; position:relative;
   }
-  .mf-list-item.active{ background:var(--ink); border-color:var(--ink); }
-  .mf-list-item.active .mf-nome{ color:var(--white-ish); }
-  .mf-list-item.active .mf-cat{ color:var(--white-ish); opacity:0.75; }
-  .mf-nome{ font-family:'Arcon',sans-serif; font-weight:600; font-size:14px; color:var(--ink); display:block;}
-  .mf-cat{ font-size:10.5px; color:var(--gold); text-transform:uppercase; letter-spacing:.05em;}
-  .mf-list-item .mf-del{ position:absolute; top:6px; right:8px; border:none; background:none; color:var(--wine); cursor:pointer; font-size:13px; }
+  .mf-list-item.active{ background:#2D337A; border-color:#2D337A; }
+  .mf-list-item.active .mf-nome{ color:#FFFFFF; }
+  .mf-list-item.active .mf-cat{ color:#FFFFFF; opacity:0.75; }
+  .mf-nome{ font-family:'Arcon',sans-serif; font-weight:600; font-size:14px; color:#2D337A; display:block;}
+  .mf-cat{ font-size:10.5px; color:#EBD24C; text-transform:uppercase; letter-spacing:.05em;}
+  .mf-list-item .mf-del{ position:absolute; top:6px; right:8px; border:none; background:none; color:#A63E3E; cursor:pointer; font-size:13px; }
   .mf-list-item.active .mf-del{ color:#ffb0b0; }
 
   .cal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
@@ -5372,14 +5374,14 @@ function renderDisponibilitaScreen(){
       `).join('')}
     `).join('')}
     ${state.addingMasterFornitore ? `
-      <div class="controls-box" style="margin-top:10px;">
-        <label style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); display:block; margin-bottom:5px;">Nuovo fornitore</label>
-        <input type="text" id="newMfNome" placeholder="Nome (es. Mario Rossi)" style="width:100%; padding:7px 9px; border:1px solid var(--rule); border-radius:6px; font-size:13px; margin-bottom:6px;">
-        <input type="text" id="newMfCategoria" list="mfCategorieEsistenti" placeholder="Categoria (es. Fotografo)" style="width:100%; padding:7px 9px; border:1px solid var(--rule); border-radius:6px; font-size:13px; margin-bottom:8px;">
+      <div class="controls-box" style="margin-top:10px; background:#FFFFFF; border-color:#DCE5EF;">
+        <label style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#5F6299; display:block; margin-bottom:5px;">Nuovo fornitore</label>
+        <input type="text" id="newMfNome" placeholder="Nome (es. Mario Rossi)" style="width:100%; padding:7px 9px; border:1px solid #DCE5EF; border-radius:6px; font-size:13px; margin-bottom:6px; color:#2D337A; background:#FFFFFF;">
+        <input type="text" id="newMfCategoria" list="mfCategorieEsistenti" placeholder="Categoria (es. Fotografo)" style="width:100%; padding:7px 9px; border:1px solid #DCE5EF; border-radius:6px; font-size:13px; margin-bottom:8px; color:#2D337A; background:#FFFFFF;">
         <datalist id="mfCategorieEsistenti">${categorie.map(c=>`<option value="${c}">`).join('')}</datalist>
         <div style="display:flex; gap:8px;">
           <button class="btn-mini" onclick="confirmAddMasterFornitore()" style="flex:1;">Salva</button>
-          <button class="btn-mini" onclick="cancelAddMasterFornitore()" style="background:none; color:var(--ink-soft);">Annulla</button>
+          <button class="btn-mini" onclick="cancelAddMasterFornitore()" style="background:none; color:#5F6299;">Annulla</button>
         </div>
       </div>
     ` : `
