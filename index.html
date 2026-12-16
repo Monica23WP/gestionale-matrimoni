@@ -4730,7 +4730,7 @@ if(FIREBASE_READY){
         renderUnrecognizedScreen();
         return;
       }
-      if(identity.role==='fornitore'){
+      if(identity.role==='fornitore' || identity.role==='sposi'){
         const accettata = await checkPrivacyAccepted(user.email);
         if(!accettata){
           document.getElementById('loadingOverlay') && (document.getElementById('loadingOverlay').style.display='none');
