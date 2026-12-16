@@ -862,6 +862,7 @@
     <div class="sidebar-foot">
       <div id="saveStatus" style="margin-top:0; font-size:10.5px; color:var(--sage);">● Dati salvati</div>
       <div id="authStatus" style="margin-top:6px; font-size:10.5px; color:var(--ink-soft);"></div>
+      <button id="cestinoBtn" onclick="openCestino()" style="margin-top:8px; font-size:10.5px; color:var(--ink-soft); background:none; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; cursor:pointer;">🗑️ Cestino</button>
     </div>
   </aside>
 
@@ -1965,12 +1966,100 @@ function renderCalendarioGeneraleScreen(){
     </div>
   `;
 }
+
+async function renderCestinoScreen(){
+  const amb = document.getElementById('appModeToggleBtn');
+  amb.textContent = '← Torna alla Home';
+  amb.style.display = '';
+  amb.onclick = goHome;
+  document.getElementById('newWeddingBtn').style.display = 'none';
+  document.getElementById('roleToggleWrap').style.display = 'none';
+  document.getElementById('identityBadge').style.display = 'none';
+  document.getElementById('tabList').innerHTML = `<div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin-bottom:8px;">Cestino</div><div class="floorplan-hint">Matrimoni e fornitori eliminati, non ancora rimossi per sempre.</div>`;
+  document.getElementById('weddingHead').innerHTML = '';
+  document.getElementById('subnav').innerHTML = '';
+  document.getElementById('exportToolbar').style.display = 'none';
+
+  const content = document.getElementById('content');
+  content.innerHTML = `<div style="max-width:900px; margin:0 auto;"><div class="empty-state">Carico il cestino…</div></div>`;
+  if(!FIREBASE_READY){
+    content.innerHTML = `<div style="max-width:900px; margin:0 auto;"><div class="empty-state">Il cestino è disponibile solo quando il gestionale è collegato a Firestore.</div></div>`;
+    return;
+  }
+
+  let matrimoniCestino = [], fornitoriCestino = [];
+  try{
+    const [mSnap, fSnap] = await Promise.all([
+      db.collection('cestino_matrimoni').get(),
+      db.collection('cestino_fornitori').get()
+    ]);
+    mSnap.forEach(d=>matrimoniCestino.push({id:d.id, ...d.data()}));
+    fSnap.forEach(d=>fornitoriCestino.push({id:d.id, ...d.data()}));
+  }catch(e){
+    console.error(e);
+    content.innerHTML = `<div style="max-width:900px; margin:0 auto;"><div class="empty-state">Non sono riuscita a leggere il cestino. Riprova.</div></div>`;
+    return;
+  }
+  matrimoniCestino.sort((a,b)=>(b.cestinatoIl||'').localeCompare(a.cestinatoIl||''));
+  fornitoriCestino.sort((a,b)=>(b.cestinatoIl||'').localeCompare(a.cestinatoIl||''));
+  const fmtData = iso => { if(!iso) return '—'; try{ return new Date(iso).toLocaleString('it-IT'); }catch(e){ return iso; } };
+
+  content.innerHTML = `
+    <div style="max-width:900px; margin:0 auto;">
+      <h2 style="font-size:20px; margin-bottom:6px;">🗑️ Cestino</h2>
+      <div style="font-size:12.5px; color:var(--ink-soft); margin-bottom:18px;">I matrimoni e i fornitori eliminati restano qui finché non li ripristini o li elimini per sempre. Non compaiono nelle liste normali del gestionale.</div>
+
+      <h3 style="font-size:15px; margin-bottom:8px;">Matrimoni (${matrimoniCestino.length})</h3>
+      ${matrimoniCestino.length ? `
+      <table>
+        <thead><tr><th>Nome</th><th>Eliminato il</th><th></th></tr></thead>
+        <tbody>
+          ${matrimoniCestino.map(w=>`
+            <tr>
+              <td>${w.names||'(senza nome)'}</td>
+              <td>${fmtData(w.cestinatoIl)}</td>
+              <td style="white-space:nowrap;">
+                <button onclick="restoreWeddingFromCestino('${w.id.replace(/'/g,"\\'")}')">Ripristina</button>
+                <button onclick="purgeWeddingFromCestino('${w.id.replace(/'/g,"\\'")}')" style="color:var(--wine);">Elimina per sempre</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : `<div class="empty-state">Nessun matrimonio nel cestino.</div>`}
+
+      <h3 style="font-size:15px; margin:22px 0 8px;">Fornitori dalla banca dati generale (${fornitoriCestino.length})</h3>
+      ${fornitoriCestino.length ? `
+      <table>
+        <thead><tr><th>Nome</th><th>Eliminato il</th><th></th></tr></thead>
+        <tbody>
+          ${fornitoriCestino.map(f=>`
+            <tr>
+              <td>${f.nome||'(senza nome)'}</td>
+              <td>${fmtData(f.cestinatoIl)}</td>
+              <td style="white-space:nowrap;">
+                <button onclick="restoreMasterFornitoreFromCestino('${f.id.replace(/'/g,"\\'")}')">Ripristina</button>
+                <button onclick="purgeMasterFornitoreFromCestino('${f.id.replace(/'/g,"\\'")}')" style="color:var(--wine);">Elimina per sempre</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : `<div class="empty-state">Nessun fornitore nel cestino.</div>`}
+    </div>
+  `;
+}
+
 function toggleHomeExpand(which){
   state.homeExpand = state.homeExpand===which ? null : which;
   renderAll();
 }
 function goHome(){
   state.appMode='home'; state.role='planner'; state.isPreview=false;
+  renderAll();
+}
+function openCestino(){
+  state.appMode='cestino'; state.role='planner'; state.isPreview=false;
   renderAll();
 }
 function exitPreview(){
@@ -2013,17 +2102,51 @@ function previewSelectWedding(i){
 async function deleteWedding(id){
   if(weddings.length<=1){ alert('Deve restare almeno un matrimonio in gestione.'); return; }
   const w = weddings.find(x=>x.id===id);
-  if(!confirm(`Eliminare definitivamente "${w?w.names:id}" e tutti i suoi dati (budget, fornitori, ospiti, timeline)? Questa operazione non si può annullare.`)) return;
+  if(!confirm(`Spostare "${w?w.names:id}" nel cestino? Tutti i suoi dati (budget, fornitori, ospiti, timeline) restano al sicuro: potrai ripristinarlo in qualsiasi momento dal Cestino, oppure eliminarlo definitivamente da lì quando vuoi.`)) return;
   const idx = weddings.findIndex(x=>x.id===id);
   if(idx===-1) return;
   weddings.splice(idx,1);
   if(FIREBASE_READY){
-    try{ await db.collection('weddings').doc(id).delete(); }catch(e){ console.error(e); }
+    // Cestino: prima copiamo il documento intero così com'è su Firestore in una collezione separata
+    // (cestino_matrimoni), poi solo a copia riuscita cancelliamo l'originale. Se la copia fallisce per
+    // qualunque motivo, l'originale NON viene toccato: meglio un'eliminazione mancata che un dato perso.
+    try{
+      const doc = await db.collection('weddings').doc(id).get();
+      if(doc.exists){
+        await db.collection('cestino_matrimoni').doc(id).set({ ...doc.data(), cestinatoIl: new Date().toISOString() });
+        await db.collection('weddings').doc(id).delete();
+      }
+    }catch(e){ console.error('Errore spostamento nel cestino', e); alert('Non sono riuscita a spostare il matrimonio nel cestino: i dati originali sono rimasti intatti. Riprova.'); weddings.splice(idx,0,w); renderAll(); return; }
   } else if(HAS_STORAGE){
     try{ await window.storage.delete('wedding:'+id, true); }catch(e){}
   }
   if(state.weddingIndex>=weddings.length) state.weddingIndex = weddings.length-1;
   renderAll();
+}
+
+async function restoreWeddingFromCestino(id){
+  try{
+    const doc = await db.collection('cestino_matrimoni').doc(id).get();
+    if(!doc.exists){ alert('Elemento non trovato nel cestino.'); return; }
+    const data = {...doc.data()};
+    delete data.cestinatoIl;
+    await db.collection('weddings').doc(id).set(data);
+    await db.collection('cestino_matrimoni').doc(id).delete();
+    await loadAllWeddings();
+    alert('Matrimonio ripristinato.');
+    renderAll();
+  }catch(e){ console.error(e); alert('Non sono riuscita a ripristinare questo matrimonio. Riprova.'); }
+}
+
+async function purgeWeddingFromCestino(id){
+  try{
+    const doc = await db.collection('cestino_matrimoni').doc(id).get();
+    const names = doc.exists ? (doc.data().names || id) : id;
+    const parola = prompt(`Per eliminare per sempre "${names}" scrivi qui sotto la parola ELIMINA (tutto maiuscolo) e conferma. Questa operazione non si può più annullare.`);
+    if(parola!=='ELIMINA') return;
+    await db.collection('cestino_matrimoni').doc(id).delete();
+    renderCestinoScreen();
+  }catch(e){ console.error(e); alert('Non sono riuscita a eliminare definitivamente questo elemento. Riprova.'); }
 }
 
 function selectWedding(i){
@@ -4524,6 +4647,10 @@ function renderAll(){
     renderCalendarioGeneraleScreen();
     return;
   }
+  if(state.role==='planner' && state.appMode==='cestino'){
+    renderCestinoScreen();
+    return;
+  }
   if(state.role==='planner' && state.appMode==='home' && !state.isPreview){
     renderHomeScreen();
     return;
@@ -4751,13 +4878,48 @@ function confirmAddMasterFornitore(){
 }
 
 async function deleteMasterFornitore(id){
-  if(!confirm('Eliminare questo fornitore e tutto il suo calendario di disponibilità? Operazione non reversibile.')) return;
-  const idx = masterFornitori.findIndex(f=>f.id===id);
+  const f = masterFornitori.find(x=>x.id===id);
+  if(!confirm(`Spostare "${f?f.nome:id}" e tutto il suo calendario nel cestino? Potrai ripristinarlo in qualsiasi momento dal Cestino, oppure eliminarlo definitivamente da lì quando vuoi.`)) return;
+  const idx = masterFornitori.findIndex(x=>x.id===id);
   if(idx===-1) return;
   masterFornitori.splice(idx,1);
-  if(FIREBASE_READY){ try{ await db.collection('fornitoriGlobali').doc(id).delete(); }catch(e){ console.error(e); } }
+  if(FIREBASE_READY){
+    // Stesso principio del cestino matrimoni: copia prima, cancella l'originale solo a copia riuscita.
+    try{
+      const doc = await db.collection('fornitoriGlobali').doc(id).get();
+      if(doc.exists){
+        await db.collection('cestino_fornitori').doc(id).set({ ...doc.data(), cestinatoIl: new Date().toISOString() });
+        await db.collection('fornitoriGlobali').doc(id).delete();
+      }
+    }catch(e){ console.error('Errore spostamento nel cestino', e); alert('Non sono riuscita a spostare il fornitore nel cestino: i dati originali sono rimasti intatti. Riprova.'); masterFornitori.splice(idx,0,f); renderAll(); return; }
+  }
   if(state.selectedMasterFornitore===id) state.selectedMasterFornitore = masterFornitori.length ? masterFornitori[0].id : null;
   renderAll();
+}
+
+async function restoreMasterFornitoreFromCestino(id){
+  try{
+    const doc = await db.collection('cestino_fornitori').doc(id).get();
+    if(!doc.exists){ alert('Elemento non trovato nel cestino.'); return; }
+    const data = {...doc.data()};
+    delete data.cestinatoIl;
+    await db.collection('fornitoriGlobali').doc(id).set(data);
+    await db.collection('cestino_fornitori').doc(id).delete();
+    await loadMasterFornitori();
+    alert('Fornitore ripristinato.');
+    renderAll();
+  }catch(e){ console.error(e); alert('Non sono riuscita a ripristinare questo fornitore. Riprova.'); }
+}
+
+async function purgeMasterFornitoreFromCestino(id){
+  try{
+    const doc = await db.collection('cestino_fornitori').doc(id).get();
+    const nome = doc.exists ? (doc.data().nome || id) : id;
+    const parola = prompt(`Per eliminare per sempre "${nome}" scrivi qui sotto la parola ELIMINA (tutto maiuscolo) e conferma. Questa operazione non si può più annullare.`);
+    if(parola!=='ELIMINA') return;
+    await db.collection('cestino_fornitori').doc(id).delete();
+    renderCestinoScreen();
+  }catch(e){ console.error(e); alert('Non sono riuscita a eliminare definitivamente questo elemento. Riprova.'); }
 }
 
 function updateMasterFornitoreField(id, field, value){
@@ -5656,6 +5818,7 @@ function renderSidebarFoot(){
     }
     const isPlanner = identity && identity.role==='planner';
     const nb = document.getElementById('newWeddingBtn'); if(nb) nb.style.display = isPlanner ? '' : 'none';
+    const cb = document.getElementById('cestinoBtn'); if(cb) cb.style.display = isPlanner ? '' : 'none';
     const amb = document.getElementById('appModeToggleBtn'); if(amb && state.appMode!=='disponibilita' && state.appMode!=='home') amb.style.display = isPlanner ? '' : 'none';
   }
   if(!el) return;
