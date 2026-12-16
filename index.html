@@ -1260,7 +1260,7 @@ function toggleMenuGroup(name){
 function sectionsForRole(role, w){
   if(role==='planner') return PLANNER_SECTIONS;
   if(role==='sposi'){
-    const tabs = [['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori'],['agenda','Agenda Appuntamenti']];
+    const tabs = [['riepilogo','Riepilogo'],['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori'],['agenda','Agenda Appuntamenti']];
     if(w.sposiCanSeeDesign) tabs.push(['moodboard','Grafica & Moodboard']);
     return tabs;
   }
@@ -1839,19 +1839,11 @@ function dashRow(i, subtab, label, right, rightColor){
 // le stesse schede già presenti nel menu a sinistra. Nessuna funzione nuova, nessun dato nuovo.
 function renderRiepilogoScreen(w){
   const totSpeso = w.categorie.reduce((a,cat)=>a+cat.speso,0);
-  const tiles = [
-    ['fornitori','Fornitori', MENU_ICONS.Fornitori],
-    ['budget','Budget', MENU_ICONS.budget],
-    ['moodboard','Grafica & Moodboard', MENU_ICONS.moodboard],
-    ['ospiti','Lista Invitati', MENU_ICONS.ospiti],
-    ['transfer','Lista Transfer', MENU_ICONS.transfer],
-    ['pernottamenti','Lista Pernottamenti', MENU_ICONS.pernottamenti],
-    ['agenda','Agenda Appuntamenti', MENU_ICONS.agenda],
-    ['timelinegenerale','Timeline Generale', MENU_ICONS.timelinegenerale],
-    ['documenti','Documenti', MENU_ICONS.documenti],
-    ['pagamenti','Pagamenti', MENU_ICONS.pagamenti],
-    ['accessi','Registro Accessi', MENU_ICONS.accessi]
-  ];
+  // Le sezioni mostrate sono sempre quelle a cui questo ruolo ha già accesso dal menu a sinistra
+  // (stessa lista, stessi permessi): qui cambia solo il modo di raggiungerle, non cosa si vede.
+  const tiles = sectionsForRole(state.role, w)
+    .filter(([id])=>id!=='riepilogo')
+    .map(([id,label])=>[id,label,MENU_ICONS[id]]);
   return `
     <div style="max-width:880px;">
       <div class="cards" style="grid-template-columns:repeat(2,1fr); margin-bottom:24px;">
