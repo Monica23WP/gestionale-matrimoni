@@ -97,6 +97,16 @@
     --wine:#E8A3A3;
     display:flex;
     flex-direction:column;
+    /* Il testo chiaro su sfondo scuro, senza questa regola, viene disegnato dal browser con una
+       lisciatura (antialiasing) che lo fa sembrare sfocato/sbavato: questa è la correzione standard. */
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  @media (max-width:860px){
+    .sidebar{
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
   }
   .maiolica-strip{
     display:none;
