@@ -1004,6 +1004,15 @@ function normalizeWedding(w){
     if(d.stato===undefined) d.stato = 'da_avere';
     if(d.note===undefined) d.note = '';
   });
+  if(!w.percorso) w.percorso = [];
+  w.percorso.forEach(t=>{
+    if(t.titolo===undefined) t.titolo = '';
+    if(t.fase===undefined) t.fase = PERCORSO_FASI[0];
+    if(t.responsabile===undefined) t.responsabile = 'planner';
+    if(t.stato===undefined) t.stato = 'da_fare';
+    if(t.scadenza===undefined) t.scadenza = '';
+    if(t.note===undefined) t.note = '';
+  });
   if(!w.indirizzi) w.indirizzi = {casaSposa:'', casaSposo:'', chiesa:'', location:'', tempoSposaChiesa:'', tempoSposoChiesa:'', tempoChiesaLocation:''};
   if(!w.cerimoniaDati) w.cerimoniaDati = {genitoriSposa:'', genitoriSposo:'', testimoniSposa:'', testimoniSposo:''};
   if(!w.moodboard) w.moodboard = { palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} };
@@ -1200,14 +1209,14 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
   window.open(mailto, '_blank');
 }
 
-const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
+const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['percorso','Percorso'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
   {id:'riepilogo', label:'Riepilogo'},
   {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
   {id:'timelinegenerale', label:'Timeline Generale'},
   {id:'agenda', label:'Agenda Appuntamenti'},
   {group:'Money', items:[['budget','Budget'],['pagamenti','Pagamenti']]},
-  {group:'Gestione', items:[['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti']]},
+  {group:'Gestione', items:[['percorso','Percorso'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti']]},
   {group:'Design', items:[['moodboard','Grafica & Moodboard']]},
   {id:'accessi', label:'Registro Accessi'}
 ];
@@ -1225,6 +1234,7 @@ const MENU_ICONS = {
   budget: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="9.5" rx="2"/><path d="M2 7.5h14"/><circle cx="12.5" cy="10.8" r="1"/></svg>',
   pagamenti: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3.5"/><circle cx="11.5" cy="11" r="3.5"/></svg>',
   Gestione: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="12" height="13" rx="2"/><path d="M6 6.5h6M6 9h6M6 11.5h3.5"/></svg>',
+  percorso: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="4.5" r="1.6"/><path d="M4 6.1v3.4h10"/><circle cx="14" cy="9.5" r="1.6"/><path d="M14 11.1v3.4H6"/><circle cx="6" cy="14.5" r="1.6"/></svg>',
   ospiti: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6" r="2.5"/><path d="M2 15c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/><circle cx="13" cy="7" r="2"/><path d="M11.5 11c1.9.2 3.5 1.5 3.5 4"/></svg>',
   transfer: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="7.5" rx="2"/><path d="M2 9.5h14"/><circle cx="5.5" cy="14" r="1.2"/><circle cx="12.5" cy="14" r="1.2"/></svg>',
   pernottamenti: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 14V4.5M2.5 9h13a1 1 0 0 1 1 1v4M2.5 11.5h8v-2a1.5 1.5 0 0 1 1.5-1.5h1.5"/></svg>',
@@ -2582,6 +2592,11 @@ function renderContent(){
     return;
   }
 
+  if(state.subtab==='percorso'){
+    c.innerHTML = renderPercorsoScreen(w);
+    return;
+  }
+
   if(state.subtab==='fornitoriVetrina'){
     c.innerHTML = renderVetrinaFornitori(w);
     return;
@@ -3936,6 +3951,154 @@ function renderPernottamentiList(w){
 }
 
 const DOCUMENTO_STATI = [['da_avere','Da avere'],['ricevuto','Ricevuto'],['verificato','Verificato']];
+
+// ============ PERCORSO ORGANIZZATIVO ============
+// Modulo nuovo e aggiuntivo: non tocca nessun dato esistente del matrimonio.
+// Visibile solo alla wedding planner per ora (la visibilità per gli sposi si deciderà al Punto 3 del piano).
+const PERCORSO_FASI = ['Primi passi', '6 mesi prima', '1 mese prima', 'Ultima settimana'];
+const PERCORSO_RESPONSABILI = [['planner','Wedding planner'],['sposi','Sposi'],['fornitore','Fornitore']];
+const PERCORSO_STATI = [['da_fare','Da fare'],['in_corso','In corso'],['fatto','Fatto']];
+// Checklist di partenza per i 3 pacchetti: solo un punto di partenza, modificabile liberamente
+// dopo averla caricata su un matrimonio (non è collegata al modello originale, è una semplice copia).
+const PERCORSO_TEMPLATES = {
+  'Siciliano Autentico': [
+    ['Primi passi', 'Incontro conoscitivo e definizione del budget', 'planner'],
+    ['Primi passi', 'Scelta della data e della location', 'planner'],
+    ['6 mesi prima', 'Conferma location e caparra', 'sposi'],
+    ['6 mesi prima', 'Scelta fotografo e videomaker', 'sposi'],
+    ['6 mesi prima', 'Scelta catering e menù di degustazione', 'fornitore'],
+    ['1 mese prima', 'Prova abito e ultime modifiche', 'sposi'],
+    ['1 mese prima', 'Conferma numero invitati definitivo', 'sposi'],
+    ['1 mese prima', 'Timeline del giorno condivisa con tutti i fornitori', 'planner'],
+    ['Ultima settimana', 'Prova trucco e capelli', 'sposi'],
+    ['Ultima settimana', 'Conferma finale con tutti i fornitori', 'planner']
+  ],
+  'Dettagli Siculi': [
+    ['Primi passi', 'Incontro conoscitivo e definizione del budget', 'planner'],
+    ['Primi passi', 'Moodboard e direzione stilistica', 'planner'],
+    ['6 mesi prima', 'Conferma location e caparra', 'sposi'],
+    ['6 mesi prima', 'Selezione fornitori su misura (fiori, allestimenti, musica)', 'planner'],
+    ['1 mese prima', 'Rifinitura allestimenti e dettagli decorativi', 'planner'],
+    ['1 mese prima', 'Conferma numero invitati definitivo', 'sposi'],
+    ['1 mese prima', 'Timeline del giorno condivisa con tutti i fornitori', 'planner'],
+    ['Ultima settimana', 'Sopralluogo finale in location', 'planner'],
+    ['Ultima settimana', 'Conferma finale con tutti i fornitori', 'planner']
+  ],
+  'Essenza Sicula': [
+    ['Primi passi', 'Incontro conoscitivo approfondito e definizione del budget', 'planner'],
+    ['Primi passi', 'Concept creativo personalizzato', 'planner'],
+    ['6 mesi prima', 'Conferma location e caparra', 'sposi'],
+    ['6 mesi prima', 'Selezione curata di tutti i fornitori di fascia alta', 'planner'],
+    ['6 mesi prima', 'Pianificazione weekend/eventi collaterali per gli ospiti', 'planner'],
+    ['1 mese prima', 'Prove generali con tutti i fornitori coinvolti', 'planner'],
+    ['1 mese prima', 'Conferma numero invitati definitivo', 'sposi'],
+    ['1 mese prima', 'Timeline dettagliata del giorno condivisa con tutti', 'planner'],
+    ['Ultima settimana', 'Sopralluogo finale in location con i fornitori chiave', 'planner'],
+    ['Ultima settimana', 'Conferma finale con tutti i fornitori', 'planner']
+  ]
+};
+function renderPercorsoScreen(w){
+  const tasks = w.percorso || [];
+  if(!tasks.length){
+    return `
+      <div class="criterio-note" style="display:block; margin-bottom:16px;">Il percorso organizzativo raccoglie le attività da fare per questo matrimonio, divise per fase, con chi se ne occupa e le scadenze. Parti da una checklist pronta per il pacchetto scelto, oppure crea le attività una per una.</div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        ${Object.keys(PERCORSO_TEMPLATES).map(k=>`
+          <button class="btn-mini" onclick="applyPercorsoTemplate('${k.replace(/'/g,"\\'")}')">Carica checklist: ${k}</button>
+        `).join('')}
+      </div>
+      <div class="add-row">
+        <input type="text" id="newPercorsoNome" placeholder="es. Conferma location e caparra">
+        <select id="newPercorsoFase">
+          ${PERCORSO_FASI.map(f=>`<option value="${f}">${f}</option>`).join('')}
+        </select>
+        <button onclick="addPercorsoTask()">+ Aggiungi attività</button>
+      </div>
+    `;
+  }
+
+  const fatte = tasks.filter(t=>t.stato==='fatto').length;
+  const fasiPresenti = [...new Set([...PERCORSO_FASI, ...tasks.map(t=>t.fase)])].filter(f=>tasks.some(t=>t.fase===f));
+
+  const taskRow = t => `
+    <tr>
+      <td style="width:28px;"><input type="checkbox" ${t.stato==='fatto'?'checked':''} onchange="updatePercorsoField('${t.id}','stato', this.checked?'fatto':'da_fare')"></td>
+      <td><input type="text" value="${(t.titolo||'').replace(/"/g,'&quot;')}" onchange="updatePercorsoField('${t.id}','titolo',this.value)" style="width:100%; border:none; background:none; font-size:13px; ${t.stato==='fatto'?'text-decoration:line-through; color:var(--ink-soft);':''}"></td>
+      <td>
+        <select onchange="updatePercorsoField('${t.id}','fase',this.value)" style="font-size:12px;">
+          ${PERCORSO_FASI.map(f=>`<option value="${f}" ${t.fase===f?'selected':''}>${f}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <select onchange="updatePercorsoField('${t.id}','responsabile',this.value)" style="font-size:12px;">
+          ${PERCORSO_RESPONSABILI.map(([v,l])=>`<option value="${v}" ${t.responsabile===v?'selected':''}>${l}</option>`).join('')}
+        </select>
+      </td>
+      <td><input type="date" value="${t.scadenza||''}" onchange="updatePercorsoField('${t.id}','scadenza',this.value)" style="font-size:12px;"></td>
+      <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:12px" onclick="removePercorsoTask('${t.id}')">rimuovi</button></td>
+    </tr>
+  `;
+
+  return `
+    <div class="cards" style="grid-template-columns:repeat(2,1fr); margin-bottom:18px; max-width:460px;">
+      <div class="card"><div class="label">Attività completate</div><div class="value">${fatte} / ${tasks.length}</div></div>
+      <div class="card"><div class="label">Da fare</div><div class="value">${tasks.length-fatte}</div></div>
+    </div>
+    ${fasiPresenti.map(fase=>`
+      <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">${fase}</h3></div>
+      <table>
+        <thead><tr><th></th><th>Attività</th><th style="width:130px;">Fase</th><th style="width:150px;">Responsabile</th><th style="width:140px;">Scadenza</th><th></th></tr></thead>
+        <tbody>
+          ${tasks.filter(t=>t.fase===fase).map(taskRow).join('')}
+        </tbody>
+      </table>
+    `).join('')}
+    <div class="add-row" style="margin-top:16px;">
+      <input type="text" id="newPercorsoNome" placeholder="es. Conferma location e caparra">
+      <select id="newPercorsoFase">
+        ${PERCORSO_FASI.map(f=>`<option value="${f}">${f}</option>`).join('')}
+      </select>
+      <button onclick="addPercorsoTask()">+ Aggiungi attività</button>
+    </div>
+  `;
+}
+function applyPercorsoTemplate(key){
+  const tpl = PERCORSO_TEMPLATES[key];
+  if(!tpl) return;
+  const w = currentWedding();
+  if(w.percorso && w.percorso.length && !confirm('Questo matrimonio ha già delle attività nel Percorso. Vuoi aggiungere anche quelle della checklist "'+key+'"? (le attività esistenti restano come sono)')) return;
+  tpl.forEach(([fase, titolo, responsabile])=>{
+    w.percorso.push({id:'perc_'+Date.now()+'_'+Math.floor(Math.random()*1000), titolo, fase, responsabile, stato:'da_fare', scadenza:'', note:''});
+  });
+  persistWedding(w);
+  renderContent();
+}
+function addPercorsoTask(){
+  const elNome = document.getElementById('newPercorsoNome');
+  const elFase = document.getElementById('newPercorsoFase');
+  const titolo = (elNome ? elNome.value : '').trim();
+  if(!titolo){ elNome && elNome.focus(); return; }
+  const fase = elFase ? elFase.value : PERCORSO_FASI[0];
+  const w = currentWedding();
+  w.percorso.push({id:'perc_'+Date.now()+'_'+Math.floor(Math.random()*1000), titolo, fase, responsabile:'planner', stato:'da_fare', scadenza:'', note:''});
+  persistWedding(w);
+  renderContent();
+}
+function updatePercorsoField(id, field, value){
+  const w = currentWedding();
+  const t = (w.percorso||[]).find(x=>x.id===id);
+  if(!t) return;
+  t[field] = value;
+  persistWedding(w);
+  renderContent();
+}
+function removePercorsoTask(id){
+  if(!confirm('Rimuovere questa attività dal percorso?')) return;
+  const w = currentWedding();
+  w.percorso = (w.percorso||[]).filter(x=>x.id!==id);
+  persistWedding(w);
+  renderContent();
+}
 function renderDocumentiScreen(w){
   const docs = w.documenti || [];
   return `
