@@ -1196,6 +1196,12 @@ function normalizeWedding(w){
     if(a.indirizzo===undefined) a.indirizzo = '';
     if(a.whatsappInviato===undefined) a.whatsappInviato = false;
   });
+  if(!w.documenti) w.documenti = [];
+  w.documenti.forEach(d=>{
+    if(d.nome===undefined) d.nome = '';
+    if(d.stato===undefined) d.stato = 'da_avere';
+    if(d.note===undefined) d.note = '';
+  });
   if(!w.indirizzi) w.indirizzi = {casaSposa:'', casaSposo:'', chiesa:'', location:'', tempoSposaChiesa:'', tempoSposoChiesa:'', tempoChiesaLocation:''};
   if(!w.cerimoniaDati) w.cerimoniaDati = {genitoriSposa:'', genitoriSposo:'', testimoniSposa:'', testimoniSposo:''};
   if(!w.moodboard) w.moodboard = { palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} };
@@ -1402,13 +1408,13 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
   window.open(mailto, '_blank');
 }
 
-const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
+const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
   {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
   {id:'timelinegenerale', label:'Timeline Generale'},
   {id:'agenda', label:'Agenda Appuntamenti'},
   {group:'Money', items:[['budget','Budget'],['pagamenti','Pagamenti']]},
-  {group:'Gestione', items:[['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti']]},
+  {group:'Gestione', items:[['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti']]},
   {group:'Design', items:[['moodboard','Grafica & Moodboard']]},
   {id:'accessi', label:'Registro Accessi'}
 ];
@@ -1830,20 +1836,16 @@ function renderHomeScreen(){
     <div class="floorplan-hint" style="margin-top:14px;">"Fornitore" e "Sposi" aprono un'anteprima di come vedono loro l'app — tu resti comunque connessa come Wedding Planner.</div>
   `;
 
-  const logoSrc = document.querySelector('.brand img') ? document.querySelector('.brand img').src : '';
   const content = document.getElementById('content');
   content.innerHTML = `
-    <div style="max-width:680px; margin:64px auto 40px auto; text-align:center;">
-      <img src="${logoSrc}" alt="Monica Coppolino" style="width:74px; height:74px; margin:0 auto 26px auto; display:block;">
-      <div style="font-family:'Arcon',sans-serif; font-size:24px; color:var(--ink); line-height:1.55; margin-bottom:56px; font-weight:400; letter-spacing:0.01em;">
-        "Vivere a Passu Lentu è una filosofia,<br>non una moda."
-      </div>
+    <div style="max-width:980px; margin:32px auto 40px auto;">
+      ${renderDashboard()}
 
-      <div style="width:100%; max-width:560px; margin:0 auto; text-align:left; background:var(--paper); border-radius:4px; padding:4px 28px;">
+      <div style="width:100%; max-width:560px; margin:36px auto 0 auto; text-align:left; background:var(--paper); border-radius:4px; padding:4px 28px;">
 
         <div onclick="toggleHomeExpand('matrimoni')" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; padding:20px 4px; border-top:1px solid var(--rule);">
           <div>
-            <div style="font-family:'Arcon',sans-serif; font-size:16.5px; color:var(--ink);">I tuoi matrimoni</div>
+            <div style="font-family:'Arcon',sans-serif; font-size:16.5px; color:var(--ink);">Archivio matrimoni</div>
             <div style="font-size:12px; color:var(--ink-soft); margin-top:3px;">${weddings.length} in gestione</div>
           </div>
           <span style="font-size:13px; color:var(--ink-soft);">${state.homeExpand==='matrimoni'?'−':'→'}</span>
@@ -1872,6 +1874,7 @@ function renderHomeScreen(){
       </div>
     </div>
   `;
+  loadDashboardRecentActivity();
 }
 
 function renderFornitoriPreviewList(){
@@ -1895,6 +1898,316 @@ function renderFornitoriPreviewList(){
   `;
 }
 
+// ============ DASHBOARD GENERALE (home della wedding planner) ============
+function dashboardOggiISO(){
+  const d = new Date(); d.setHours(0,0,0,0);
+  const mese = String(d.getMonth()+1).padStart(2,'0');
+  const giorno = String(d.getDate()).padStart(2,'0');
+  return `${d.getFullYear()}-${mese}-${giorno}`;
+}
+function dashboardSaluto(){
+  const h = new Date().getHours();
+  if(h < 6) return 'Buonanotte';
+  if(h < 13) return 'Buongiorno';
+  if(h < 18) return 'Buon pomeriggio';
+  return 'Buonasera';
+}
+function computeDashboardData(){
+  const oggi = new Date(); oggi.setHours(0,0,0,0);
+  const oggiISO = dashboardOggiISO();
+
+  let prossimo = null, prossimoDiff = Infinity;
+  weddings.forEach((w,i)=>{
+    const iso = parseWeddingDateToISO(w.date);
+    if(!iso) return;
+    const diff = Math.round((new Date(iso+'T00:00:00') - oggi)/86400000);
+    if(diff >= 0 && diff < prossimoDiff){ prossimoDiff = diff; prossimo = {w, i, diff, iso}; }
+  });
+
+  const appuntamentiOggi = [], appuntamenti7gg = [], attivitaUrgenti = [], attivitaScadute = [];
+  weddings.forEach((w,i)=>{
+    (w.agenda||[]).forEach(a=>{
+      if(!a.data) return;
+      const d = new Date(a.data+'T00:00:00');
+      const diff = Math.round((d-oggi)/86400000);
+      const entry = {w, i, a, diff};
+      if(a.data===oggiISO){
+        appuntamentiOggi.push(entry);
+        if(!a.fatto) attivitaUrgenti.push(entry);
+      } else if(diff>0 && diff<=7){
+        appuntamenti7gg.push(entry);
+      } else if(diff<0 && !a.fatto){
+        attivitaScadute.push(entry);
+      }
+    });
+  });
+  appuntamentiOggi.sort((x,y)=>(x.a.ora||'').localeCompare(y.a.ora||''));
+  appuntamenti7gg.sort((x,y)=> x.diff-y.diff || (x.a.ora||'').localeCompare(y.a.ora||''));
+  attivitaScadute.sort((x,y)=> x.diff-y.diff);
+
+  const pagamentiScadenza = [], decisioniAperte = [];
+  weddings.forEach((w,i)=>{
+    (w.categorie||[]).forEach(cat=>{
+      const groups = cat.sottogruppi ? cat.sottogruppi.map(sg=>({sgNome:sg.nome, voci:sg.voci})) : [{sgNome:null, voci:cat.voci}];
+      groups.forEach(g=>{
+        g.voci.forEach(v=>{
+          if(v.stimato>0 && !v.stato) decisioniAperte.push({w, i, cat:cat.nome, voce:v.v});
+          (v.scadenze||[]).forEach(s=>{
+            if(s.pagato || !s.data) return;
+            const d = new Date(s.data+'T00:00:00');
+            const diff = Math.round((d-oggi)/86400000);
+            if(diff<=14) pagamentiScadenza.push({w, i, voce:v.v, s, diff});
+          });
+        });
+      });
+    });
+  });
+  pagamentiScadenza.sort((x,y)=>x.diff-y.diff);
+
+  const fornitoriDaConfermare = [];
+  weddings.forEach((w,i)=> (w.fornitori||[]).forEach(f=>{ if(!f.prenotato) fornitoriDaConfermare.push({w, i, f}); }));
+
+  const documentiDaVerificare = [];
+  weddings.forEach((w,i)=> (w.documenti||[]).forEach(d=>{ if(d.stato!=='verificato') documentiDaVerificare.push({w, i, d}); }));
+
+  const avanzamento = weddings.map((w,i)=>{
+    const totF = (w.fornitori||[]).length;
+    const confF = (w.fornitori||[]).filter(f=>f.prenotato).length;
+    const totG = (w.guests||[]).length;
+    const rispG = (w.guests||[]).filter(g=>g.rsvp && g.rsvp!=='in attesa').length;
+    const iso = parseWeddingDateToISO(w.date);
+    const diff = iso ? Math.round((new Date(iso+'T00:00:00')-oggi)/86400000) : null;
+    return { w, i, fornitoriPct: totF ? Math.round(confF/totF*100) : null, guestsPct: totG ? Math.round(rispG/totG*100) : null, diff };
+  });
+
+  return { oggi, oggiISO, prossimo, appuntamentiOggi, appuntamenti7gg, attivitaUrgenti, attivitaScadute, pagamentiScadenza, decisioniAperte, fornitoriDaConfermare, documentiDaVerificare, avanzamento };
+}
+function dashboardGoWedding(i, subtab){
+  state.appMode='matrimoni'; state.role='planner'; state.isPreview=false;
+  state.weddingIndex = i; state.subtab = subtab || 'budget';
+  renderAll();
+  closeMobileNav();
+  persistWedding(weddings[i]);
+}
+function dashCardList(title, icon, items, emptyMsg, rowFn, max){
+  max = max || 5;
+  const shown = items.slice(0, max);
+  return `
+    <div style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px;">
+      <h3 style="font-size:14px;margin:0 0 8px 0;">${icon?icon+' ':''}${title}${items.length?` <span style="color:var(--ink-soft);font-weight:400;font-size:12px;">(${items.length})</span>`:''}</h3>
+      ${items.length ? shown.map(rowFn).join('') + (items.length>max ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">+ altri ${items.length-max}</div>` : '') : `<div class="empty-state" style="margin:0;">${emptyMsg}</div>`}
+    </div>
+  `;
+}
+function dashRow(i, subtab, label, right, rightColor){
+  return `<div onclick="dashboardGoWedding(${i},'${subtab}')" style="cursor:pointer; padding:7px 0; border-top:1px solid var(--rule); display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:12.5px;">
+    <span>${label}</span>
+    <span style="white-space:nowrap; ${rightColor?`color:${rightColor};`:'color:var(--ink-soft);'}">${right||''}</span>
+  </div>`;
+}
+function renderDashboard(){
+  const d = computeDashboardData();
+  const oggiLabel = new Date().toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const oggiCap = oggiLabel.charAt(0).toUpperCase() + oggiLabel.slice(1);
+
+  const kpiCards = `
+    <div class="cards">
+      <div class="card" onclick="toggleHomeExpand('matrimoni')" style="cursor:pointer;">
+        <div class="label">Matrimoni in gestione</div>
+        <div class="value">${weddings.length}</div>
+      </div>
+      <div class="card" ${d.prossimo?`onclick="dashboardGoWedding(${d.prossimo.i},'budget')" style="cursor:pointer;"`:''}>
+        <div class="label">Prossimo matrimonio</div>
+        <div class="value" style="font-size:16px;">${d.prossimo ? d.prossimo.w.names : '—'}</div>
+      </div>
+      <div class="card ${d.prossimo && d.prossimo.diff<=14 ? 'warn' : 'ok'}">
+        <div class="label">Giorni mancanti</div>
+        <div class="value">${d.prossimo ? d.prossimo.diff : '—'}</div>
+      </div>
+      <div class="card ${d.attivitaUrgenti.length?'warn':'ok'}">
+        <div class="label">Appuntamenti oggi</div>
+        <div class="value">${d.appuntamentiOggi.length}</div>
+      </div>
+    </div>
+  `;
+
+  const quickLinks = `
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px;">
+      <button class="btn-mini" onclick="dashboardNewMatrimonio()">+ Nuovo matrimonio</button>
+      <button class="btn-mini" onclick="dashboardNewFornitore()">+ Nuovo fornitore</button>
+      <button class="btn-mini" onclick="dashboardNewAppuntamento()">+ Nuovo appuntamento</button>
+      <button class="btn-mini" onclick="dashboardNewAttivita()">+ Nuova attività</button>
+      <button class="btn-mini" onclick="openCalendarioGenerale()">📅 Calendario generale</button>
+      <button class="btn-mini" onclick="toggleHomeExpand('matrimoni')">🗂 Archivio matrimoni</button>
+    </div>
+  `;
+
+  const grid = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:28px;">
+      ${dashCardList('Appuntamenti della giornata', '📅', d.appuntamentiOggi, 'Nessun appuntamento oggi.',
+        e=>dashRow(e.i,'agenda', `${e.a.ora||'—'} · ${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.fatto?'fatto':'da fare', e.a.fatto?'var(--sage)':'var(--ochre)'))}
+      ${dashCardList('Prossimi 7 giorni', '🗓', d.appuntamenti7gg, 'Nessun appuntamento nei prossimi 7 giorni.',
+        e=>dashRow(e.i,'agenda', `${e.a.data} ${e.a.ora||''} · ${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, `tra ${e.diff}g`))}
+      ${dashCardList('Attività urgenti (oggi, non fatte)', '⚠️', d.attivitaUrgenti, 'Nessuna attività urgente aperta.',
+        e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.ora||'oggi', 'var(--wine)'))}
+      ${dashCardList('Attività scadute', '⏰', d.attivitaScadute, 'Nessuna attività scaduta.',
+        e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, `scaduta da ${Math.abs(e.diff)}g`, 'var(--wine)'))}
+      ${dashCardList('Pagamenti in scadenza', '💶', d.pagamentiScadenza, 'Nessun pagamento in scadenza nei prossimi 14 giorni.',
+        e=>dashRow(e.i,'pagamenti', `${e.w.names} — ${e.voce} (${e.s.label})`, e.diff<0?`scaduto da ${Math.abs(e.diff)}g`:(e.diff===0?'oggi':`tra ${e.diff}g`), e.diff<0?'var(--wine)':(e.diff===0?'var(--ochre)':'var(--ink-soft)')))}
+      ${dashCardList('Decisioni in attesa (budget senza stato)', '❔', d.decisioniAperte, 'Nessuna voce di budget in attesa di una decisione.',
+        e=>dashRow(e.i,'budget', `${e.w.names} — ${e.cat} / ${e.voce}`, ''))}
+      ${dashCardList('Fornitori ancora da confermare', '🤝', d.fornitoriDaConfermare, 'Tutti i fornitori inseriti risultano confermati.',
+        e=>dashRow(e.i,'fornitori', `${e.w.names} — ${e.f.nome} (${e.f.cat})`, ''))}
+      ${dashCardList('Documenti da verificare', '📄', d.documentiDaVerificare, 'Nessun documento in sospeso.',
+        e=>dashRow(e.i,'documenti', `${e.w.names} — ${e.d.nome||'(senza nome)'}`, e.d.stato==='ricevuto'?'ricevuto':'da avere', e.d.stato==='ricevuto'?'var(--ochre)':'var(--wine)'))}
+    </div>
+    <div style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px; margin-bottom:14px;">
+      <h3 style="font-size:14px;margin:0 0 8px 0;">📈 Avanzamento dei singoli matrimoni</h3>
+      ${d.avanzamento.length ? `
+      <table>
+        <thead><tr><th>Matrimonio</th><th>Quando</th><th>Fornitori confermati</th><th>RSVP ricevuti</th></tr></thead>
+        <tbody>
+          ${d.avanzamento.map(a=>`
+            <tr style="cursor:pointer;" onclick="dashboardGoWedding(${a.i},'budget')">
+              <td>${a.w.names}</td>
+              <td>${a.diff===null ? '—' : (a.diff<0 ? `celebrato` : (a.diff===0?'oggi':`tra ${a.diff}g`))}</td>
+              <td>${a.fornitoriPct===null?'—':a.fornitoriPct+'%'}</td>
+              <td>${a.guestsPct===null?'—':a.guestsPct+'%'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : `<div class="empty-state" style="margin:0;">Nessun matrimonio in gestione ancora.</div>`}
+    </div>
+    <div id="dashRecentActivity" style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px;">
+      <h3 style="font-size:14px;margin:0 0 8px 0;">🕓 Ultime modifiche effettuate dagli utenti</h3>
+      <div class="empty-state" style="margin:0;">Caricamento…</div>
+    </div>
+  `;
+
+  return `
+    <div style="max-width:980px; margin:0 auto;">
+      <div style="margin-bottom:18px;">
+        <div style="font-family:'Arcon',sans-serif; font-size:24px; color:var(--ink);">${dashboardSaluto()}, Monica</div>
+        <div style="font-size:13px; color:var(--ink-soft); margin-top:2px;">${oggiCap}</div>
+      </div>
+      ${kpiCards}
+      ${quickLinks}
+      ${grid}
+    </div>
+  `;
+}
+async function loadDashboardRecentActivity(){
+  const box = document.getElementById('dashRecentActivity');
+  if(!box) return;
+  if(!FIREBASE_READY){
+    box.innerHTML = `<h3 style="font-size:14px;margin:0 0 8px 0;">🕓 Ultime modifiche effettuate dagli utenti</h3><div class="empty-state" style="margin:0;">Disponibile solo nella versione pubblicata con Firebase collegato.</div>`;
+    return;
+  }
+  try{
+    const snap = await db.collection('accessLog').orderBy('timestamp','desc').limit(8).get();
+    if(!document.getElementById('dashRecentActivity')) return; // la schermata è cambiata nel frattempo
+    if(snap.empty){
+      box.innerHTML = `<h3 style="font-size:14px;margin:0 0 8px 0;">🕓 Ultime modifiche effettuate dagli utenti</h3><div class="empty-state" style="margin:0;">Nessun accesso registrato ancora.</div>`;
+      return;
+    }
+    const rows = snap.docs.map(docu=>{
+      const x = docu.data();
+      const when = x.timestamp && x.timestamp.toDate ? x.timestamp.toDate().toLocaleString('it-IT') : '—';
+      const ruolo = x.role==='planner'?'Wedding Planner': x.role==='fornitore' ? `Fornitore (${x.supplierRef||'—'})` : 'Sposi';
+      const matrimonio = x.weddingId ? (weddings.find(w=>w.id===x.weddingId)?.names || '') : '';
+      return `<div style="padding:6px 0; border-top:1px solid var(--rule); font-size:12.5px; display:flex; justify-content:space-between; gap:10px;">
+        <span>${ruolo}${matrimonio?' — '+matrimonio:''}</span>
+        <span style="color:var(--ink-soft); white-space:nowrap;">${when}</span>
+      </div>`;
+    }).join('');
+    box.innerHTML = `<h3 style="font-size:14px;margin:0 0 8px 0;">🕓 Ultime modifiche effettuate dagli utenti</h3>
+      <div class="criterio-note" style="display:block; margin-bottom:6px; font-size:11px;">Per ora mostra gli ultimi accessi (chi è entrato e quando); un registro delle singole modifiche ai dati potrà essere aggiunto in seguito.</div>
+      ${rows}`;
+  }catch(e){
+    console.error(e);
+    if(box) box.innerHTML = `<h3 style="font-size:14px;margin:0 0 8px 0;">🕓 Ultime modifiche effettuate dagli utenti</h3><div class="empty-state" style="margin:0;">Non è stato possibile caricare gli accessi recenti.</div>`;
+  }
+}
+function dashboardNewMatrimonio(){
+  createNewWedding();
+  state.appMode='matrimoni';
+  renderAll();
+}
+function dashboardNewFornitore(){
+  state.appMode='disponibilita';
+  state.addingMasterFornitore = true;
+  state.selectedMasterFornitore = null;
+  renderAll();
+}
+function dashboardMatrimonioPiuRilevante(){
+  const oggi = new Date(); oggi.setHours(0,0,0,0);
+  let best = null, bestDiff = Infinity;
+  weddings.forEach((w,i)=>{
+    const iso = parseWeddingDateToISO(w.date);
+    if(!iso) return;
+    const diff = (new Date(iso+'T00:00:00') - oggi)/86400000;
+    if(diff >= 0 && diff < bestDiff){ bestDiff = diff; best = i; }
+  });
+  return best===null ? 0 : best;
+}
+function dashboardNewAppuntamento(){
+  if(!weddings.length){ alert('Crea prima un matrimonio.'); return; }
+  dashboardGoWedding(dashboardMatrimonioPiuRilevante(), 'agenda');
+}
+function dashboardNewAttivita(){
+  if(!weddings.length){ alert('Crea prima un matrimonio.'); return; }
+  dashboardGoWedding(dashboardMatrimonioPiuRilevante(), 'timeline');
+}
+function openCalendarioGenerale(){
+  state.appMode = 'calendariogenerale';
+  renderAll();
+}
+function renderCalendarioGeneraleScreen(){
+  const amb = document.getElementById('appModeToggleBtn');
+  amb.textContent = '← Torna alla Home';
+  amb.style.display = '';
+  amb.onclick = goHome;
+  document.getElementById('newWeddingBtn').style.display = 'none';
+  document.getElementById('roleToggleWrap').style.display = 'none';
+  document.getElementById('identityBadge').style.display = 'none';
+  document.getElementById('tabList').innerHTML = `<div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin-bottom:8px;">Calendario generale</div><div class="floorplan-hint">Tutti gli appuntamenti e le scadenze di tutti i matrimoni, in un unico elenco.</div>`;
+  document.getElementById('weddingHead').innerHTML = '';
+  document.getElementById('subnav').innerHTML = '';
+  document.getElementById('exportToolbar').style.display = 'none';
+
+  const righe = [];
+  weddings.forEach((w,i)=>{
+    (w.agenda||[]).forEach(a=>{
+      righe.push({w, i, a});
+    });
+  });
+  righe.sort((x,y)=> (x.a.data||'').localeCompare(y.a.data||'') || (x.a.ora||'').localeCompare(y.a.ora||''));
+
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <div style="max-width:900px; margin:0 auto;">
+      <h2 style="font-size:20px; margin-bottom:14px;">📅 Calendario generale</h2>
+      ${righe.length ? `
+      <table>
+        <thead><tr><th>Data</th><th>Ora</th><th>Matrimonio</th><th>Tipo</th><th>Titolo / Note</th><th>Stato</th></tr></thead>
+        <tbody>
+          ${righe.map(r=>`
+            <tr style="cursor:pointer;" onclick="dashboardGoWedding(${r.i},'agenda')">
+              <td>${r.a.data||'—'}</td>
+              <td>${r.a.ora||'—'}</td>
+              <td>${r.w.names}</td>
+              <td>${r.a.tipo==='pagamento'?'Pagamento':'Appuntamento'}</td>
+              <td>${r.a.titolo||''}</td>
+              <td>${r.a.fatto ? `<span class="stamp saldato">fatto</span>` : `<span class="stamp aperto">da fare</span>`}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : `<div class="empty-state">Nessun appuntamento inserito ancora, in nessun matrimonio.</div>`}
+    </div>
+  `;
+}
 function toggleHomeExpand(which){
   state.homeExpand = state.homeExpand===which ? null : which;
   renderAll();
@@ -2264,6 +2577,11 @@ function renderContent(){
 
   if(state.subtab==='pernottamenti'){
     c.innerHTML = renderPernottamentiList(w);
+    return;
+  }
+
+  if(state.subtab==='documenti'){
+    c.innerHTML = renderDocumentiScreen(w);
     return;
   }
 
@@ -3619,6 +3937,60 @@ function pernottamentoCell(idx, p){
 function renderPernottamentiList(w){
   return `<div class="empty-state">Sezione in preparazione — torneremo a costruirla più avanti.</div>`;
 }
+
+const DOCUMENTO_STATI = [['da_avere','Da avere'],['ricevuto','Ricevuto'],['verificato','Verificato']];
+function renderDocumentiScreen(w){
+  const docs = w.documenti || [];
+  return `
+    <div class="criterio-note" style="display:block; margin-bottom:14px;">Elenco libero di documenti da tenere sotto controllo per questo matrimonio (contratti, liberatorie, planimetrie, permessi...). Segna lo stato di ognuno man mano che arriva e lo controlli.</div>
+    ${docs.length ? `
+    <table>
+      <thead><tr><th>Documento</th><th>Stato</th><th>Note</th><th></th></tr></thead>
+      <tbody>
+        ${docs.map(d=>`
+          <tr>
+            <td><input type="text" value="${(d.nome||'').replace(/"/g,'&quot;')}" onchange="updateDocumentoField('${d.id}','nome',this.value)" style="width:100%; border:none; background:none; font-size:13px;"></td>
+            <td>
+              <select onchange="updateDocumentoField('${d.id}','stato',this.value)" style="font-size:12.5px;">
+                ${DOCUMENTO_STATI.map(([v,l])=>`<option value="${v}" ${d.stato===v?'selected':''}>${l}</option>`).join('')}
+              </select>
+            </td>
+            <td><input type="text" value="${(d.note||'').replace(/"/g,'&quot;')}" onchange="updateDocumentoField('${d.id}','note',this.value)" placeholder="—" style="width:100%; border:none; background:none; font-size:12.5px;"></td>
+            <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:12px" onclick="removeDocumento('${d.id}')">rimuovi</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    ` : `<div class="empty-state">Nessun documento inserito ancora per questo matrimonio.</div>`}
+    <div class="add-row" style="margin-top:12px;">
+      <input type="text" id="newDocNome" placeholder="es. Contratto location">
+      <button onclick="addDocumento()">+ Aggiungi documento</button>
+    </div>
+  `;
+}
+function addDocumento(){
+  const el = document.getElementById('newDocNome');
+  const nome = (el ? el.value : '').trim();
+  if(!nome){ el && el.focus(); return; }
+  const w = currentWedding();
+  w.documenti.push({id:'doc_'+Date.now()+'_'+Math.floor(Math.random()*1000), nome, stato:'da_avere', note:''});
+  persistWedding(w);
+  renderContent();
+}
+function updateDocumentoField(id, field, value){
+  const w = currentWedding();
+  const d = w.documenti.find(x=>x.id===id);
+  if(!d) return;
+  d[field] = value;
+  persistWedding(w);
+}
+function removeDocumento(id){
+  if(!confirm('Rimuovere questo documento dall\'elenco?')) return;
+  const w = currentWedding();
+  w.documenti = w.documenti.filter(x=>x.id!==id);
+  persistWedding(w);
+  renderContent();
+}
 function renderPernottamentiListFull(w){
   const guests = w.guests || [];
   if(!guests.length) return `<div class="empty-state">Nessun invitato ancora inserito in Lista Invitati.</div>`;
@@ -4388,6 +4760,10 @@ function renderAll(){
     renderDisponibilitaScreen();
     return;
   }
+  if(state.role==='planner' && state.appMode==='calendariogenerale'){
+    renderCalendarioGeneraleScreen();
+    return;
+  }
   if(state.role==='planner' && state.appMode==='home' && !state.isPreview){
     renderHomeScreen();
     return;
@@ -4406,7 +4782,7 @@ function renderAll(){
 }
 
 // ============ PERSISTENZA: Firebase (produzione) oppure window.storage (anteprima qui in chat) ============
-const PERSIST_FIELDS = ['names','date','location','chiesa','budgetTotale','budgetStimato','imprevisti','categorie','fornitori','fornitoriEmails','guests','moodboard','tasks','tasksPlanB','rsvpChannel','sposiEmail','sposiCanSeeDesign','sposiFornitoriVisibili','emergencyContacts','timelineRoles','indirizzi','cerimoniaDati','agenda'];
+const PERSIST_FIELDS = ['names','date','location','chiesa','budgetTotale','budgetStimato','imprevisti','categorie','fornitori','fornitoriEmails','guests','moodboard','tasks','tasksPlanB','rsvpChannel','sposiEmail','sposiCanSeeDesign','sposiFornitoriVisibili','emergencyContacts','timelineRoles','indirizzi','cerimoniaDati','agenda','documenti'];
 
 // ============ INFORMATIVA PRIVACY — testo ripreso dal documento condiviso con Monica (Claude Docs) ============
 // Per aggiornarla: modifica qui sotto e cambia PRIVACY_POLICY_VERSION, così a tutti i fornitori verrà richiesto di accettare di nuovo.
