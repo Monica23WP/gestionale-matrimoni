@@ -901,240 +901,8 @@
 </div>
 
 <script>
-// ============ DATI REALI: Alessandro e Valeria ============
-const weddings = [
-  {
-    id:'av', names:'Alessandro & Valeria', date:'04 Luglio 2026',
-    location:'Tempio del Poggio Perduto', chiesa:"Santa Maria dell'Assunzione — Pace del Mela",
-    budgetTotale:30000, budgetStimato:28500, imprevisti:1500,
-    categorie:[
-      { nome:'CHIESA', stimato:1485, speso:785, voci:[
-        {v:'Fee parrocchia', q:1, prezzo:250, stimato:250, speso:250, stato:'saldato'},
-        {v:'Musica e fisarmonica', q:1, prezzo:300, stimato:300, speso:null, stato:null},
-        {v:'Rinfresco', q:80, prezzo:5, stimato:400, speso:null, stato:null},
-        {v:'Libretti messa', q:50, prezzo:4.5, stimato:225, speso:225, stato:'saldato'},
-        {v:'Componenti vari (ventaglio, fazzoletto, riso)', q:50, prezzo:6.2, stimato:310, speso:310, stato:'saldato'},
-      ]},
-      { nome:'LOCATION', stimato:16167, speso:8317, voci:[
-        {v:'Catering menu adulto', q:80, prezzo:140, stimato:11200, speso:7500, stato:'acconto'},
-        {v:'Menu bambino', q:7, prezzo:35, stimato:245, speso:null, stato:null},
-        {v:'Menu staff', q:10, prezzo:70, stimato:700, speso:null, stato:null},
-        {v:'Menu dolci', q:1, prezzo:0, stimato:0, speso:null, stato:null},
-        {v:'Tovagliato', q:15, prezzo:14, stimato:210, speso:null, stato:null},
-        {v:'Tovaglioli', q:110, prezzo:0.5, stimato:55, speso:null, stato:null},
-        {v:'Trasporto / noleggio', q:1, prezzo:90, stimato:90, speso:null, stato:null},
-        {v:'Sigari e rum', q:1, prezzo:500, stimato:500, speso:null, stato:null},
-        {v:'Angolo cocktail', q:1, prezzo:500, stimato:500, speso:null, stato:null},
-        {v:'Confettata', q:1, prezzo:350, stimato:350, speso:350, stato:'saldato'},
-        {v:'Fuochi freddi', q:1, prezzo:650, stimato:650, speso:null, stato:null},
-        {v:'Intrattenimento bimbi', q:1, prezzo:200, stimato:200, speso:null, stato:null},
-        {v:'Musica', q:1, prezzo:1200, stimato:1200, speso:200, stato:'acconto'},
-        {v:'Tasse SIAE', q:1, prezzo:267, stimato:267, speso:267, stato:null},
-      ]},
-      { nome:'ALLESTIMENTO', stimato:427.5, speso:427.5, voci:[
-        {v:'Tableaux', q:1, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-        {v:'Segnaposto adulti', q:95, prezzo:4.5, stimato:427.5, speso:427.5, stato:'saldato'},
-        {v:'Segnaposto bimbi', q:1, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-        {v:'Segnatavolo', q:12, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-        {v:'Photobooth', q:1, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-        {v:'Fiaccole', q:88, prezzo:0, stimato:0, speso:null, stato:'saldato'},
-        {v:'Guestbook', q:1, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-      ]},
-      { nome:'STATIONARY GRAFIC', stimato:743.4, speso:731.4, voci:[
-        {v:'Inviti', q:50, prezzo:6.74, stimato:337, speso:337, stato:'saldato'},
-        {v:'Tags per bomboniere', q:50, prezzo:0.8, stimato:40, speso:40, stato:'saldato'},
-        {v:'Tags per sacchettini', q:50, prezzo:0.8, stimato:40, speso:40, stato:'saldato'},
-        {v:'Cartoncini segnatavolo', q:12, prezzo:1.5, stimato:18, speso:18, stato:'saldato'},
-        {v:'Cartoncini tableau', q:12, prezzo:1, stimato:12, speso:12, stato:'saldato'},
-        {v:'Tags segnaposto', q:78, prezzo:0.3, stimato:23.4, speso:23.4, stato:'saldato'},
-        {v:'Cavaliere per confetti', q:9, prezzo:0, stimato:0, speso:null, stato:'omaggio'},
-        {v:'Cartoncini fiaccole', q:88, prezzo:1.5, stimato:132, speso:120, stato:'saldato'},
-        {v:'Bollini in cera lacca', q:50, prezzo:1, stimato:50, speso:50, stato:'saldato'},
-        {v:'Menu', q:26, prezzo:3.5, stimato:91, speso:91, stato:'saldato'},
-      ]},
-      { nome:'FOTOGRAFO', stimato:3200, speso:1000, voci:[
-        {v:'Servizio fotografico', q:1, prezzo:3200, stimato:3200, speso:1000, stato:'acconto'},
-        {v:'Video maker', q:1, prezzo:0, stimato:0, speso:null, stato:null},
-      ]},
-      { nome:'FIORISTA', stimato:3635, speso:2500, sottogruppi:[
-        { nome:'Composizioni chiesa', voci:[
-          {v:'Mensa', q:1, prezzo:150, stimato:150, speso:100, stato:'acconto'},
-          {v:'Altare maggiore', q:1, prezzo:250, stimato:250, speso:150, stato:'acconto'},
-          {v:'Inginocchiatoio', q:1, prezzo:120, stimato:120, speso:80, stato:null},
-          {v:'Navata', q:1, prezzo:350, stimato:350, speso:250, stato:'acconto'},
-          {v:'Entrata interna', q:1, prezzo:200, stimato:200, speso:150, stato:null},
-          {v:'Entrata esterna', q:1, prezzo:250, stimato:250, speso:150, stato:null},
-          {v:'Tappeto', q:1, prezzo:100, stimato:100, speso:70, stato:null},
-          {v:'Banchi', q:1, prezzo:150, stimato:150, speso:80, stato:null},
-          {v:'Altarini', q:1, prezzo:80, stimato:80, speso:40, stato:null},
-          {v:'Leggio', q:1, prezzo:50, stimato:50, speso:30, stato:null},
-          {v:'Lancio riso o petali', q:1, prezzo:20, stimato:20, speso:0, stato:null},
-        ]},
-        { nome:'Composizioni location', voci:[
-          {v:'Centro tavolo', q:1, prezzo:600, stimato:600, speso:600, stato:'acconto'},
-          {v:'Tavolo sposi', q:1, prezzo:250, stimato:250, speso:250, stato:'acconto'},
-          {v:'Buffet', q:1, prezzo:220, stimato:220, speso:200, stato:null},
-          {v:'Entrata sala', q:1, prezzo:200, stimato:200, speso:200, stato:null},
-          {v:'Taglio torta', q:1, prezzo:150, stimato:150, speso:100, stato:null},
-          {v:'Tavolo bomboniere', q:1, prezzo:100, stimato:100, speso:50, stato:null},
-        ]},
-        { nome:'Accessori', voci:[
-          {v:'Bouquet', q:1, prezzo:180, stimato:180, speso:null, stato:null},
-          {v:'Bottoniere', q:1, prezzo:120, stimato:120, speso:null, stato:null},
-          {v:'Corsage', q:1, prezzo:60, stimato:60, speso:null, stato:null},
-          {v:'Composizione auto', q:1, prezzo:35, stimato:35, speso:null, stato:null},
-        ]},
-      ]},
-      { nome:'AUTO', stimato:1180, speso:50, voci:[
-        {v:'Noleggio', q:1, prezzo:380, stimato:380, speso:50, stato:null},
-        {v:'Navetta', q:2, prezzo:400, stimato:800, speso:null, stato:null},
-      ]},
-      { nome:'BOMBONIERA', stimato:872, speso:872, voci:[
-        {v:'Bomboniera', q:50, prezzo:14.44, stimato:722, speso:722, stato:'saldato'},
-        {v:'Sacchetto', q:50, prezzo:3, stimato:150, speso:150, stato:'saldato'},
-      ]},
-    ],
-    fornitori:[
-      {cat:'Chiesa', nome:'Parrocchia', ref:'Padre Antonio', contattato:true, prenotato:true, note:"Santa Maria dell'Assunzione", schedaTecnica:[]},
-      {cat:'Chiesa', nome:'Musica / Coro', ref:'Coro della Chiesa', contattato:false, prenotato:false, note:'', schedaTecnica:[]},
-      {cat:'Chiesa', nome:'Rinfresco', ref:'Totu (Christian)', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Location', nome:'Noleggio villa', ref:'Il Tempio del Poggio Perduto', contattato:true, prenotato:true, note:'', schedaTecnica:[
-        {campo:'Zone disponibili', valore:'Bistrot (aperitivo benvenuto), Terrazza (entrata sposi e buffet antipasti), Zona uliveto (tavoli invitati)'},
-        {campo:'Capienza tavoli', valore:'15 tavoli invitati (2×1m) + 1 tavolo staff in legno (2,30m)'},
-      ]},
-      {cat:'Location', nome:'Tavoli e sedie', ref:'Rebanqueting', contattato:true, prenotato:true, note:'1° acconto 500€ — 17 Febbraio', schedaTecnica:[]},
-      {cat:'Location', nome:'Light design', ref:'Salvo La Macchia', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Location', nome:'Animatore bimbi', ref:'Annalisa (Interno del Poggio)', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Location', nome:'Musica', ref:'Peppe, Davidello, Nat — Dj Salvuccio — Violinista', contattato:true, prenotato:true, note:'', schedaTecnica:[
-        {campo:'Formazione', valore:'Peppe, Davidello e Nat (live) + Dj Salvuccio + Violinista'},
-        {campo:'Violinista', valore:'Arrivo dedicato per aperitivo, ore 20:00'},
-      ]},
-      {cat:'Sposa', nome:'Abito', ref:'Le Spose di Fabio', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Sposa', nome:'Make-up artist', ref:'Giorgia Salamita', contattato:true, prenotato:true, note:'Trucca anche mamma e testimone', schedaTecnica:[]},
-      {cat:'Sposa', nome:'Parrucchiere', ref:'Gaetano Ayrton', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Sposo', nome:'Abito', ref:'Salvatore Otera (Uomo)', contattato:true, prenotato:false, note:'', schedaTecnica:[]},
-      {cat:'Stationary', nome:'Inviti, tags, libretti', ref:'Memories / Alessia Partecipazioni', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Stationary', nome:'Etichette, menu', ref:'Litofast', contattato:true, prenotato:false, note:'', schedaTecnica:[]},
-      {cat:'Foto/Video', nome:'Servizio fotografico', ref:'Vanessa Ruggeri', contattato:true, prenotato:true, note:'', schedaTecnica:[
-        {campo:'Copertura', valore:'Preparativi sposa, cerimonia, ricevimento e momenti chiave'},
-      ]},
-      {cat:'Foto/Video', nome:'Video maker', ref:'Marco Dodisi', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Fiori', nome:'Chiesa, location, auto, casa', ref:'La Mimosa', contattato:true, prenotato:true, note:'', schedaTecnica:[
-        {campo:'Palette colori', valore:'Verde uliveto, oro spiga, avorio, bordeaux'},
-        {campo:'Composizioni totali', valore:'2 bouquet sposa, 2 bouquet bimba, 6 bottoniere'},
-      ]},
-      {cat:'Auto', nome:'Noleggio', ref:"Golf anni '80", contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Bomboniera', nome:'Bomboniera personalizzata', ref:'Memories', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-    ],
-    guests:[
-      {cognome:'Bianchi', nome:'Anna', tavolo:'1', tipoTavolo:'rotondo', menu:'vegetariano', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Bianchi', nome:'Marco', tavolo:'1', tipoTavolo:'rotondo', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Conti', nome:'Rosa', tavolo:'1', tipoTavolo:'rotondo', menu:'carne', intolleranze:'senza glutine', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Conti', nome:'Salvatore', tavolo:'1', tipoTavolo:'rotondo', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:true, passeggino:false},
-      {cognome:'Ferrara', nome:'Giulia', tavolo:'2', tipoTavolo:'rotondo', menu:'vegano', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Ferrara', nome:'Luca', tavolo:'2', tipoTavolo:'rotondo', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:true},
-      {cognome:'Greco', nome:'Chiara', tavolo:'2', tipoTavolo:'rotondo', menu:'pesce', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Greco', nome:'Paolo', tavolo:'2', tipoTavolo:'rotondo', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Russo', nome:'Federica', tavolo:'3', tipoTavolo:'rotondo', menu:'carne', intolleranze:'senza lattosio', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Russo', nome:'Davide', tavolo:'3', tipoTavolo:'rotondo', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Moretti', nome:'Simona', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'vegetariano', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Moretti', nome:'Antonio', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Rizzo', nome:'Elena', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Rizzo', nome:'Vincenzo', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'pesce', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Lombardi', nome:'Teresa', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'vegano', intolleranze:'frutta secca', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Lombardi', nome:'Michele', tavolo:'Uliveto A', tipoTavolo:'serpentina', menu:'carne', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Bianchi', nome:'Sofia', tavolo:'Bambini', tipoTavolo:'bambini', menu:'bambino', intolleranze:'', seggiolino:true, carrozzina:false, passeggino:false},
-      {cognome:'Conti', nome:'Leonardo', tavolo:'Bambini', tipoTavolo:'bambini', menu:'bambino', intolleranze:'', seggiolino:true, carrozzina:false, passeggino:false},
-      {cognome:'Ruggeri', nome:'Vanessa', tavolo:'Staff', tipoTavolo:'staff', menu:'staff', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-      {cognome:'Dodisi', nome:'Marco', tavolo:'Staff', tipoTavolo:'staff', menu:'staff', intolleranze:'', seggiolino:false, carrozzina:false, passeggino:false},
-    ],
-    moodboard:{
-      palette:[
-        {hex:'#6B7648', label:'Verde Uliveto'},
-        {hex:'#C9A85C', label:'Oro Spiga'},
-        {hex:'#F5F0E2', label:'Avorio'},
-        {hex:'#7A2635', label:'Bordeaux'},
-      ],
-      stationery:[
-        {cap:'Inviti', img:null},
-        {cap:'Tags per bomboniere', img:null},
-        {cap:'Tags per sacchettini', img:null},
-        {cap:'Cartoncini segnatavolo', img:null},
-        {cap:'Cartoncini tableau', img:null},
-        {cap:'Tags segnaposto', img:null},
-        {cap:'Cartoncini fiaccole', img:null},
-        {cap:'Menu', img:null},
-      ],
-      floorplan:{
-        zones:[
-          {label:'Bistrot — aperitivo di benvenuto', top:'4%', left:'4%'},
-          {label:'Terrazza — entrata sposi & buffet antipasti', top:'4%', left:'55%'},
-          {label:'Zona uliveto — tavoli invitati', top:'40%', left:'4%'},
-        ],
-        stations:[
-          {id:1, label:'Musica', x:60, y:18},
-          {id:2, label:'Entrata sposi', x:82, y:14},
-          {id:3, label:'Aperitivo', x:14, y:16},
-          {id:4, label:'Antipasti', x:70, y:24},
-          {id:5, label:'Taglio torta', x:50, y:52},
-          {id:6, label:'Postazione DJ', x:16, y:60},
-          {id:7, label:'Buffet dolci', x:40, y:68},
-          {id:8, label:'Bomboniere, sigari e rum', x:78, y:60},
-          {id:9, label:'Violino e sax aperitivo', x:20, y:30},
-        ],
-        tables:15,
-        staffTable:'1 tavolo staff (legno, 2,30 m)'
-      }
-    },
-    tasks:{
-      'La Mimosa':[
-        {t:'Prima settimana',d:'Preparazione: 2 bouquet sposa, 2 bouquet bimba, 6 bottonniere (sposo, due papà, testimone, paggetto, fratello sposa).'},
-        {t:'Mattina',d:'Composizione casa: portone e ringhiera.'},
-        {t:'09:00',d:'Allestimento chiesa: 2 mezzi piloni esterno, 2 cespugli ingresso, alzata lancio riso e petali, mazzetti banchi, altarini, composizione mensa, balaustre, altare maggiore.'},
-        {t:'17:30',d:'Arrivo in location per allestimento composizioni location.'},
-      ],
-      'Peppe, Davidello, Nat — Dj Salvuccio — Violinista':[
-        {t:'17:30',d:'Arrivo in location per prove e posizionamento.'},
-        {t:'20:00',d:'Arrivo violinista per aperitivo.'},
-        {t:'21:30',d:'Accompagnamento accoglienza ospiti in zona uliveto.'},
-      ],
-      'Vanessa Ruggeri':[
-        {t:'Mattina',d:'Servizio fotografico preparativi sposa.'},
-        {t:'Giornata',d:'Copertura cerimonia, ricevimento e momenti chiave secondo timeline location.'},
-      ],
-      'Il Tempio del Poggio Perduto':[
-        {t:'10:30',d:'Arrivo Rebanqueting per montaggio tavoli in zona uliveto.'},
-        {t:'—',d:'Preparazione zona bistrot per aperitivo di benvenuto.'},
-        {t:'—',d:'Preparazione terrazza per entrata sposi e buffet antipasti.'},
-        {t:'19:30',d:'Inizio arrivo ospiti, accoglienza.'},
-        {t:'21:30',d:'2 camerieri in zona uliveto per accomodare ospiti (piantina posti fornita dagli sposi).'},
-        {t:'23:00',d:'Tavolo bomboniere spostato in sala verso quest\'ora.'},
-      ],
-    }
-  },
-  {
-    id:'mg', names:'Marco & Giulia', date:'12 Settembre 2026',
-    location:'Villa dei Cedri', chiesa:'Chiesa Madre — Taormina',
-    budgetTotale:22000, budgetStimato:20500, imprevisti:1000,
-    categorie:[
-      { nome:'LOCATION', stimato:12500, speso:4000, voci:[
-        {v:'Catering', q:1, prezzo:9500, stimato:9500, speso:4000, stato:'acconto'},
-        {v:'Allestimento tavoli', q:1, prezzo:1500, stimato:1500, speso:null, stato:null},
-        {v:'Musica', q:1, prezzo:1500, stimato:1500, speso:null, stato:null},
-      ]},
-      { nome:'FIORISTA', stimato:1800, speso:900, voci:[
-        {v:'Composizioni chiesa e location', q:1, prezzo:1800, stimato:1800, speso:900, stato:'acconto'},
-      ]},
-    ],
-    fornitori:[
-      {cat:'Location', nome:'Noleggio villa', ref:'Villa dei Cedri', contattato:true, prenotato:true, note:'', schedaTecnica:[]},
-      {cat:'Fiori', nome:'Composizioni', ref:'Fiori di Taormina', contattato:true, prenotato:false, note:'Da richiamare per conferma preventivo', schedaTecnica:[]},
-    ],
-    guests:[],
-    moodboard:{ palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} },
-    tasks:{}
-  }
-];
+// Nessun dato reale nel sorgente pubblico: tutti i matrimoni vengono caricati da Firestore all'avvio (vedi loadAllWeddings()).
+const weddings = [];
 
 // Normalizzazione: canale RSVP, email di accesso fornitori/sposi, campi rsvp/transfer per ogni ospite.
 // Chiamata su OGNI matrimonio ogni volta che viene caricato o creato — mai solo una tantum — così un campo
@@ -1219,16 +987,6 @@ function normalizeWedding(w){
   });
 }
 weddings.forEach(normalizeWedding);
-// Alcuni esempi compilati per mostrare come apparirebbe una lista già iniziata dagli sposi
-if(weddings[0].guests.length){
-  weddings[0].rsvpChannel = {tipo:'whatsapp', valore:''};
-  const g = weddings[0].guests;
-  g[0].rsvp='confermato'; g[0].transferAH={data:'2026-07-03',ora:'14:30'}; g[0].transferHC={data:'2026-07-04',ora:'16:00'};
-  g[1].rsvp='confermato'; g[1].transferAH={data:'2026-07-03',ora:'14:30'}; g[1].transferHC={data:'2026-07-04',ora:'16:00'};
-  g[4].rsvp='in attesa';
-  g[6].rsvp='confermato'; g[6].transferCR={data:'2026-07-04',ora:'23:30'};
-  g[10].rsvp='declinato';
-}
 
 let state = { weddingIndex:0, role:'planner', subtab:'budget', supplierRef:null, moodSubtab:'palette', guestSubtab:'principale', guestFilter:'', schedeSupplier:null, appMode:'matrimoni', selectedMasterFornitore:null, calendarMonth:null, calendarSelectedDay:null, isPreview:false, homeExpand:null, dispoView:'calendario', comparazioneSelected:[], comparazioneMonth:null, fornitoreMasterId:null, fornitoreAssignments:[], fornitoreView:null, guestVetrinaSelected:[], vetrinaMonth:null, timelineRoleSelected:null, timelinePlanB:false };
 
@@ -2521,7 +2279,7 @@ function renderContent(){
           <input type="text" id="nfNome" list="microcatList" placeholder="es. Fotografo, Musica aperitivo, Video maker 1">
           <datalist id="microcatList">${microEsistenti.map(m=>`<option value="${m}">`).join('')}</datalist>
         </div>
-        <div><label>Nome persona / azienda</label><input type="text" id="nfRef" placeholder="es. Vanessa Ruggeri"></div>
+        <div><label>Nome persona / azienda</label><input type="text" id="nfRef" placeholder="es. Mario Rossi"></div>
         <div><label>Email di accesso</label><input type="email" id="nfEmail" placeholder="opzionale"></div>
         <div class="submit-cell"><button class="btn-mini" onclick="addFornitore()">+ Aggiungi fornitore</button></div>
       </div>
@@ -5403,7 +5161,7 @@ function renderDisponibilitaScreen(){
     ${state.addingMasterFornitore ? `
       <div class="controls-box" style="margin-top:10px;">
         <label style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); display:block; margin-bottom:5px;">Nuovo fornitore</label>
-        <input type="text" id="newMfNome" placeholder="Nome (es. Vanessa Ruggeri)" style="width:100%; padding:7px 9px; border:1px solid var(--rule); border-radius:6px; font-size:13px; margin-bottom:6px;">
+        <input type="text" id="newMfNome" placeholder="Nome (es. Mario Rossi)" style="width:100%; padding:7px 9px; border:1px solid var(--rule); border-radius:6px; font-size:13px; margin-bottom:6px;">
         <input type="text" id="newMfCategoria" list="mfCategorieEsistenti" placeholder="Categoria (es. Fotografo)" style="width:100%; padding:7px 9px; border:1px solid var(--rule); border-radius:6px; font-size:13px; margin-bottom:8px;">
         <datalist id="mfCategorieEsistenti">${categorie.map(c=>`<option value="${c}">`).join('')}</datalist>
         <div style="display:flex; gap:8px;">
