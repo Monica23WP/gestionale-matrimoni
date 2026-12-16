@@ -293,6 +293,8 @@
   }
   .card-icon{ position:absolute; top:14px; right:14px; color:var(--gold); opacity:.6; }
   .card-icon svg{ display:block; }
+  .dash-icon{ display:inline-flex; align-items:center; margin-right:7px; vertical-align:-2px; color:var(--ink-soft); }
+  .dash-icon svg{ display:block; }
   .card .label{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; padding-right:24px;}
   .card .value{ font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:700; color:var(--ink);}
   .card.warn .value{ color:var(--wine); }
@@ -1234,7 +1236,11 @@ const MENU_ICONS = {
 // Icone un po' più grandi per le card della dashboard (stesso stile lineare del menu).
 const DASH_ICONS = {
   heart: '<svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15.5c-3-1.9-6.3-4.4-6.3-7.8a3.7 3.7 0 0 1 6.3-2.6 3.7 3.7 0 0 1 6.3 2.6c0 3.4-3.3 5.9-6.3 7.8Z"/></svg>',
-  bell: '<svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.8a4 4 0 0 0-4 4v2.3c0 .8-.3 1.6-.9 2.2L3 12.5h12l-1.1-1.2a3.1 3.1 0 0 1-.9-2.2V6.8a4 4 0 0 0-4-4Z"/><path d="M7.3 14.8a1.8 1.8 0 0 0 3.4 0"/></svg>'
+  bell: '<svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.8a4 4 0 0 0-4 4v2.3c0 .8-.3 1.6-.9 2.2L3 12.5h12l-1.1-1.2a3.1 3.1 0 0 1-.9-2.2V6.8a4 4 0 0 0-4-4Z"/><path d="M7.3 14.8a1.8 1.8 0 0 0 3.4 0"/></svg>',
+  calendarCheck: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="13" height="12" rx="2"/><path d="M2.5 7h13M6 2v3M12 2v3"/><path d="M6.5 11.3 8 12.8l3.5-3.5"/></svg>',
+  alertTriangle: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.8 16 14.8H2L9 2.8Z"/><path d="M9 7.3v3.3"/><path d="M9 13.1v.3" stroke-width="2.2"/></svg>',
+  helpCircle: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6.5"/><path d="M7.2 7.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3v.3"/><path d="M9 12.5v.3" stroke-width="2.2"/></svg>',
+  chart: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M9 6.5v7.5M14 3v11"/></svg>'
 };
 function menuIconHtml(key){
   const svg = MENU_ICONS[key];
@@ -1816,7 +1822,7 @@ function dashCardList(title, icon, items, emptyMsg, rowFn, max){
   const shown = items.slice(0, max);
   return `
     <div style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px;">
-      <h3 style="font-size:14px;margin:0 0 8px 0;">${icon?icon+' ':''}${title}${items.length?` <span style="color:var(--ink-soft);font-weight:400;font-size:12px;">(${items.length})</span>`:''}</h3>
+      <h3 style="font-size:14px;margin:0 0 8px 0;">${icon?`<span class="dash-icon">${icon}</span>`:''}${title}${items.length?` <span style="color:var(--ink-soft);font-weight:400;font-size:12px;">(${items.length})</span>`:''}</h3>
       ${items.length ? shown.map(rowFn).join('') + (items.length>max ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px;">+ altri ${items.length-max}</div>` : '') : `<div class="empty-state" style="margin:0;">${emptyMsg}</div>`}
     </div>
   `;
@@ -1870,25 +1876,25 @@ function renderDashboard(){
 
   const grid = `
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:28px;">
-      ${dashCardList('Appuntamenti della giornata', '📅', d.appuntamentiOggi, 'Nessun appuntamento oggi.',
+      ${dashCardList('Appuntamenti della giornata', DASH_ICONS.calendarCheck, d.appuntamentiOggi, 'Nessun appuntamento oggi.',
         e=>dashRow(e.i,'agenda', `${e.a.ora||'—'} · ${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.fatto?'fatto':'da fare', e.a.fatto?'var(--sage)':'var(--ochre)'))}
-      ${dashCardList('Prossimi 7 giorni', '🗓', d.appuntamenti7gg, 'Nessun appuntamento nei prossimi 7 giorni.',
+      ${dashCardList('Prossimi 7 giorni', MENU_ICONS.agenda, d.appuntamenti7gg, 'Nessun appuntamento nei prossimi 7 giorni.',
         e=>dashRow(e.i,'agenda', `${e.a.data} ${e.a.ora||''} · ${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, `tra ${e.diff}g`))}
-      ${dashCardList('Attività urgenti (oggi, non fatte)', '⚠️', d.attivitaUrgenti, 'Nessuna attività urgente aperta.',
+      ${dashCardList('Attività urgenti (oggi, non fatte)', DASH_ICONS.alertTriangle, d.attivitaUrgenti, 'Nessuna attività urgente aperta.',
         e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.ora||'oggi', 'var(--wine)'))}
-      ${dashCardList('Attività scadute', '⏰', d.attivitaScadute, 'Nessuna attività scaduta.',
+      ${dashCardList('Attività scadute', MENU_ICONS.timeline, d.attivitaScadute, 'Nessuna attività scaduta.',
         e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, `scaduta da ${Math.abs(e.diff)}g`, 'var(--wine)'))}
-      ${dashCardList('Pagamenti in scadenza', '💶', d.pagamentiScadenza, 'Nessun pagamento in scadenza nei prossimi 14 giorni.',
+      ${dashCardList('Pagamenti in scadenza', MENU_ICONS.pagamenti, d.pagamentiScadenza, 'Nessun pagamento in scadenza nei prossimi 14 giorni.',
         e=>dashRow(e.i,'pagamenti', `${e.w.names} — ${e.voce} (${e.s.label})`, e.diff<0?`scaduto da ${Math.abs(e.diff)}g`:(e.diff===0?'oggi':`tra ${e.diff}g`), e.diff<0?'var(--wine)':(e.diff===0?'var(--ochre)':'var(--ink-soft)')))}
-      ${dashCardList('Decisioni in attesa (budget senza stato)', '❔', d.decisioniAperte, 'Nessuna voce di budget in attesa di una decisione.',
+      ${dashCardList('Decisioni in attesa (budget senza stato)', DASH_ICONS.helpCircle, d.decisioniAperte, 'Nessuna voce di budget in attesa di una decisione.',
         e=>dashRow(e.i,'budget', `${e.w.names} — ${e.cat} / ${e.voce}`, ''))}
-      ${dashCardList('Fornitori ancora da confermare', '🤝', d.fornitoriDaConfermare, 'Tutti i fornitori inseriti risultano confermati.',
+      ${dashCardList('Fornitori ancora da confermare', MENU_ICONS.Fornitori, d.fornitoriDaConfermare, 'Tutti i fornitori inseriti risultano confermati.',
         e=>dashRow(e.i,'fornitori', `${e.w.names} — ${e.f.nome} (${e.f.cat})`, ''))}
-      ${dashCardList('Documenti da verificare', '📄', d.documentiDaVerificare, 'Nessun documento in sospeso.',
+      ${dashCardList('Documenti da verificare', MENU_ICONS.documenti, d.documentiDaVerificare, 'Nessun documento in sospeso.',
         e=>dashRow(e.i,'documenti', `${e.w.names} — ${e.d.nome||'(senza nome)'}`, e.d.stato==='ricevuto'?'ricevuto':'da avere', e.d.stato==='ricevuto'?'var(--ochre)':'var(--wine)'))}
     </div>
     <div style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px; margin-bottom:14px;">
-      <h3 style="font-size:14px;margin:0 0 8px 0;">📈 Avanzamento dei singoli matrimoni</h3>
+      <h3 style="font-size:14px;margin:0 0 8px 0;"><span class="dash-icon">${DASH_ICONS.chart}</span>Avanzamento dei singoli matrimoni</h3>
       ${d.avanzamento.length ? `
       <table>
         <thead><tr><th>Matrimonio</th><th>Quando</th><th>Fornitori confermati</th><th>RSVP ricevuti</th></tr></thead>
