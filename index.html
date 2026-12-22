@@ -897,6 +897,7 @@
       <div id="saveStatus" style="margin-top:0; font-size:10.5px; color:var(--sage);">● Dati salvati</div>
       <div id="authStatus" style="margin-top:6px; font-size:10.5px; color:var(--ink-soft);"></div>
       <button id="cestinoBtn" onclick="openCestino()" style="margin-top:8px; font-size:10.5px; color:var(--ink-soft); background:none; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;"><span style="display:inline-flex;"><svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h11M7 5V3.5h4V5M6.5 5v9a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V5"/><path d="M7.5 7.8v4M10.5 7.8v4"/></svg></span>Cestino</button>
+      <button id="backupBtn" onclick="exportFullBackup()" style="margin-top:8px; font-size:10.5px; color:var(--ink-soft); background:none; border:1px solid var(--rule); border-radius:6px; padding:5px 8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;"><span style="display:inline-flex;"><svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5v9M9 11.5l-3.2-3.2M9 11.5l3.2-3.2"/><path d="M3.5 12.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg></span>Backup completo</button>
     </div>
   </aside>
 
@@ -2183,6 +2184,45 @@ function goHome(){
 function openCestino(){
   state.appMode='cestino'; state.role='planner'; state.isPreview=false;
   renderAll();
+}
+
+// ============ BACKUP COMPLETO ============
+// Scarica una copia di TUTTI i dati del gestionale in un unico file JSON, leggibile
+// solo da chi ha il file (non viene inviato da nessuna parte, resta sul tuo computer).
+// Pensato come rete di sicurezza da fare PRIMA di eliminare qualcosa: in sola lettura,
+// non modifica né cancella nulla su Firestore. Visibile solo alla wedding planner.
+const BACKUP_COLLECTIONS = ['weddings', 'fornitoriGlobali', 'cestino_matrimoni', 'cestino_fornitori', 'accessLog', 'privacyAccettazioni'];
+async function exportFullBackup(){
+  if(!identity || identity.role!=='planner'){ alert('Il backup completo è disponibile solo per la wedding planner.'); return; }
+  if(!FIREBASE_READY){ alert('Il backup è disponibile solo quando il gestionale è collegato a Firestore.'); return; }
+  const btn = document.getElementById('backupBtn');
+  const testoOriginale = btn ? btn.innerHTML : null;
+  if(btn){ btn.disabled = true; btn.style.opacity = '0.6'; btn.innerHTML = 'Preparo il backup…'; }
+  try{
+    const risultato = { generatoIl: new Date().toISOString(), generatoDa: (currentUser && currentUser.email) || '' };
+    for(const nomeCollezione of BACKUP_COLLECTIONS){
+      const snap = await db.collection(nomeCollezione).get();
+      risultato[nomeCollezione] = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    }
+    const jsonTesto = JSON.stringify(risultato, null, 2);
+    const blob = new Blob([jsonTesto], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dataOggi = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = `backup_gestionale_matrimoni_${dataOggi}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    const conteggi = BACKUP_COLLECTIONS.map(c=>`${c}: ${risultato[c].length}`).join(' · ');
+    alert('Backup scaricato correttamente.\n\n' + conteggi + '\n\nTieni questo file in un posto sicuro sul tuo computer.');
+  }catch(e){
+    console.error('Errore durante il backup completo', e);
+    alert('Non sono riuscita a completare il backup. Riprova; se il problema persiste, non procedere con altre operazioni.');
+  }finally{
+    if(btn){ btn.disabled = false; btn.style.opacity = ''; if(testoOriginale!==null) btn.innerHTML = testoOriginale; }
+  }
 }
 function exitPreview(){
   state.isPreview=false; state.role='planner'; state.appMode='home';
@@ -6099,6 +6139,7 @@ function renderSidebarFoot(){
     const isPlanner = identity && identity.role==='planner';
     const nb = document.getElementById('newWeddingBtn'); if(nb) nb.style.display = isPlanner ? '' : 'none';
     const cb = document.getElementById('cestinoBtn'); if(cb) cb.style.display = isPlanner ? '' : 'none';
+    const bb = document.getElementById('backupBtn'); if(bb) bb.style.display = isPlanner ? '' : 'none';
     const amb = document.getElementById('appModeToggleBtn'); if(amb && state.appMode!=='disponibilita' && state.appMode!=='home') amb.style.display = isPlanner ? '' : 'none';
   }
   if(!el) return;
