@@ -2198,12 +2198,19 @@ async function exportFullBackup(){
   const btn = document.getElementById('backupBtn');
   const testoOriginale = btn ? btn.innerHTML : null;
   if(btn){ btn.disabled = true; btn.style.opacity = '0.6'; btn.innerHTML = 'Preparo il backup…'; }
-  try{
-    const risultato = { generatoIl: new Date().toISOString(), generatoDa: (currentUser && currentUser.email) || '' };
-    for(const nomeCollezione of BACKUP_COLLECTIONS){
+  const risultato = { generatoIl: new Date().toISOString(), generatoDa: (currentUser && currentUser.email) || '' };
+  const errori = [];
+  for(const nomeCollezione of BACKUP_COLLECTIONS){
+    try{
       const snap = await db.collection(nomeCollezione).get();
       risultato[nomeCollezione] = snap.docs.map(d=>({ id: d.id, ...d.data() }));
+    }catch(e){
+      console.error('Errore leggendo la collezione "'+nomeCollezione+'" per il backup', e);
+      risultato[nomeCollezione] = null;
+      errori.push(nomeCollezione + ': ' + (e && e.message ? e.message : e));
     }
+  }
+  try{
     const jsonTesto = JSON.stringify(risultato, null, 2);
     const blob = new Blob([jsonTesto], {type:'application/json'});
     const url = URL.createObjectURL(blob);
@@ -2215,11 +2222,17 @@ async function exportFullBackup(){
     a.click();
     document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url), 2000);
-    const conteggi = BACKUP_COLLECTIONS.map(c=>`${c}: ${risultato[c].length}`).join(' · ');
-    alert('Backup scaricato correttamente.\n\n' + conteggi + '\n\nTieni questo file in un posto sicuro sul tuo computer.');
+    const conteggi = BACKUP_COLLECTIONS.filter(c=>risultato[c]!==null).map(c=>`${c}: ${risultato[c].length}`).join(' · ');
+    if(errori.length){
+      alert('Backup scaricato, ma ATTENZIONE: alcune parti non sono state lette e NON sono nel file:\n\n'
+        + errori.join('\n') + '\n\nParti riuscite:\n' + conteggi
+        + '\n\nManda a Claude il testo esatto di questo messaggio, così capiamo il motivo — intanto non eliminare nulla.');
+    }else{
+      alert('Backup scaricato correttamente.\n\n' + conteggi + '\n\nTieni questo file in un posto sicuro sul tuo computer.');
+    }
   }catch(e){
-    console.error('Errore durante il backup completo', e);
-    alert('Non sono riuscita a completare il backup. Riprova; se il problema persiste, non procedere con altre operazioni.');
+    console.error('Errore durante la creazione/scaricamento del file di backup', e);
+    alert('Ho letto i dati ma non sono riuscita a creare il file da scaricare (' + (e && e.message ? e.message : e) + '). Manda a Claude questo messaggio; non eliminare nulla nel frattempo.');
   }finally{
     if(btn){ btn.disabled = false; btn.style.opacity = ''; if(testoOriginale!==null) btn.innerHTML = testoOriginale; }
   }
