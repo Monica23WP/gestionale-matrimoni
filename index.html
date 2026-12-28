@@ -879,6 +879,11 @@
   <div class="maiolica-strip" style="width:220px; margin:0;"></div>
 </div>
 
+<div id="liveUpdateBanner" onclick="applyPendingLiveUpdates()" style="position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:500; display:none; align-items:center; gap:8px; background:var(--sidebar-dark, #7796C5); color:#fff; padding:9px 16px; border-radius:20px; font-size:12.5px; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.18);">
+  <span style="width:7px; height:7px; border-radius:50%; background:#fff; display:inline-block; flex-shrink:0;"></span>
+  <span>Sono arrivati aggiornamenti — clicca per vederli</span>
+</div>
+
 <div class="app">
   <div class="nav-overlay" onclick="closeMobileNav()"></div>
   <aside class="sidebar">
@@ -5071,6 +5076,65 @@ const FIREBASE_READY = (firebaseConfig.apiKey !== "INSERISCI_QUI" && typeof fire
 const HAS_STORAGE = (typeof window.storage !== 'undefined' && window.storage);
 
 let fbApp=null, db=null, auth=null, currentUser=null, identity=null, accessLogged=false;
+
+// ============ SINCRONIZZAZIONE IN TEMPO REALE ============
+// Invece di leggere i dati una volta sola al login, restiamo "in ascolto" su Firestore: se li
+// modifica qualcun altro (un'altra persona, un altro pc), li recepiamo subito, senza dover
+// ricaricare la pagina. L'unica eccezione è quando in quel momento si sta scrivendo dentro un
+// campo: in quel caso non "stacchiamo" la persona da quello che sta scrivendo, ma teniamo
+// l'aggiornamento in sospeso e mostriamo un piccolo avviso, applicabile con un click o in automatico
+// appena si smette di scrivere.
+let liveSyncEditingCount = 0;
+let liveSyncPendingApplies = [];
+let liveSyncIdleTimer = null;
+let weddingsListenersStarted = false;
+let weddingsFirstLoadDone = false;
+let fornitoriListenerStarted = false;
+
+function isLiveSyncEditableTarget(el){
+  if(!el) return false;
+  const tag = (el.tagName||'').toUpperCase();
+  return tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT' || el.isContentEditable===true;
+}
+document.addEventListener('focusin', e=>{
+  if(isLiveSyncEditableTarget(e.target)) liveSyncEditingCount++;
+});
+document.addEventListener('focusout', e=>{
+  if(isLiveSyncEditableTarget(e.target)){
+    liveSyncEditingCount = Math.max(0, liveSyncEditingCount-1);
+    clearTimeout(liveSyncIdleTimer);
+    liveSyncIdleTimer = setTimeout(()=>{ if(liveSyncEditingCount===0) applyPendingLiveUpdates(); }, 800);
+  }
+});
+function showLiveUpdateBanner(){
+  const b = document.getElementById('liveUpdateBanner');
+  if(b) b.style.display = 'flex';
+}
+function hideLiveUpdateBanner(){
+  const b = document.getElementById('liveUpdateBanner');
+  if(b) b.style.display = 'none';
+}
+function applyPendingLiveUpdates(){
+  if(!liveSyncPendingApplies.length) return;
+  const applies = liveSyncPendingApplies;
+  liveSyncPendingApplies = [];
+  hideLiveUpdateBanner();
+  applies.forEach(fn=>{ try{ fn(); }catch(e){ console.error('Errore applicando un aggiornamento in sospeso', e); } });
+  renderAll();
+  renderSidebarFoot();
+}
+// Applica subito l'aggiornamento se nessuno sta scrivendo in un campo; altrimenti lo mette in attesa
+// e mostra l'avviso. Al primo caricamento (isFirstLoad) applica sempre subito, senza ridisegnare
+// la pagina da sola: ci pensa già chi ha chiamato la funzione di caricamento.
+function runLiveSyncUpdate(applyFn, isFirstLoad){
+  if(isFirstLoad || liveSyncEditingCount===0){
+    applyFn();
+    if(!isFirstLoad){ renderAll(); renderSidebarFoot(); }
+  } else {
+    liveSyncPendingApplies.push(applyFn);
+    showLiveUpdateBanner();
+  }
+}
 if(FIREBASE_READY){
   fbApp = firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
@@ -5121,57 +5185,93 @@ if(FIREBASE_READY){
 
 // Carica dal database TUTTI i matrimoni esistenti (non solo quelli di partenza),
 // così un nuovo matrimonio creato resta disponibile anche dopo aver ricaricato la pagina.
+// Da qui in poi restiamo anche "in ascolto" (vedi SINCRONIZZAZIONE IN TEMPO REALE più sopra):
+// se un'altra persona salva una modifica, la vediamo comparire da sola, senza dover ricaricare.
+function applyWeddingDocsToLocalArray(docs, isPlanner){
+  // teniamo il riferimento al matrimonio aperto in questo momento, per non "saltare" su un altro
+  // matrimonio se nel frattempo l'elenco cambia ordine o qualcuno ne elimina uno
+  const selectedId = weddings[state.weddingIndex] ? weddings[state.weddingIndex].id : null;
+  const foundIds = [];
+  docs.forEach(doc=>{
+    foundIds.push(doc.id);
+    let w = weddings.find(x=>x.id===doc.id);
+    if(!w){
+      w = {
+        id: doc.id, names:'(senza nome)', date:'', location:'', chiesa:'',
+        budgetTotale:0, budgetStimato:0, imprevisti:0,
+        categorie:[], fornitori:[], guests:[],
+        moodboard:{ palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} },
+        tasks:{}, rsvpChannel:{tipo:'', valore:''}, sposiEmail:'', sposiCanSeeDesign:false,
+        emergencyContacts:[{label:'',numero:''},{label:'',numero:''}]
+      };
+      weddings.push(w);
+    }
+    const data = doc.data();
+    PERSIST_FIELDS.forEach(k=>{ if(data[k]!==undefined) w[k] = data[k]; });
+    normalizeWedding(w);
+  });
+  // togliamo dall'elenco locale i matrimoni che non esistono più lato database (es. spostati nel
+  // cestino da un'altra persona nel frattempo)
+  for(let idx = weddings.length-1; idx>=0; idx--){
+    if(!foundIds.includes(weddings[idx].id)) weddings.splice(idx,1);
+  }
+  if(selectedId){
+    const newIdx = weddings.findIndex(w=>w.id===selectedId);
+    state.weddingIndex = newIdx>=0 ? newIdx : Math.max(0, weddings.length-1);
+  } else if(state.weddingIndex>=weddings.length){
+    state.weddingIndex = Math.max(0, weddings.length-1);
+  }
+  // i matrimoni di partenza che non hanno ancora un documento proprio su Firestore: li creiamo ora.
+  // Solo la wedding planner può farlo: uno sposo o un fornitore non devono mai poter creare un
+  // matrimonio nuovo semplicemente aprendo l'app.
+  if(isPlanner){
+    weddings.forEach(w=>{ if(!foundIds.includes(w.id)) persistWedding(w); });
+  }
+}
+
+function startWeddingsRealtimeSync(){
+  return new Promise(resolve=>{
+    if(weddingsListenersStarted){ resolve(); return; }
+    weddingsListenersStarted = true;
+    // La regola di lettura su Firestore permette a ciascun utente di leggere SOLO i propri
+    // matrimoni (planner: tutti; sposi: il proprio via sposiEmail; fornitore: quelli a cui è
+    // assegnato via fornitoriEmails): per questo la richiesta a Firestore deve già essere mirata,
+    // qui lato codice, allo stesso modo della regola.
+    const myEmail = (currentUser && currentUser.email || '').trim().toLowerCase();
+    const isPlanner = PLANNER_EMAILS.map(e=>e.trim().toLowerCase()).includes(myEmail);
+    const onFirstApplied = ()=>{
+      if(!weddingsFirstLoadDone){ weddingsFirstLoadDone = true; resolve(); }
+    };
+    if(isPlanner){
+      db.collection('weddings').onSnapshot(snap=>{
+        runLiveSyncUpdate(()=>applyWeddingDocsToLocalArray(snap.docs, true), !weddingsFirstLoadDone);
+        onFirstApplied();
+      }, err=>{ console.error('Errore ascolto matrimoni', err); resolve(); });
+    } else {
+      let lastBySposi = null, lastByFornitore = null;
+      const mergeAndApply = ()=>{
+        if(lastBySposi===null || lastByFornitore===null) return; // aspettiamo che rispondano entrambe
+        const seen = new Map();
+        lastBySposi.forEach(d=>seen.set(d.id,d));
+        lastByFornitore.forEach(d=>seen.set(d.id,d));
+        const docs = Array.from(seen.values());
+        runLiveSyncUpdate(()=>applyWeddingDocsToLocalArray(docs, false), !weddingsFirstLoadDone);
+        onFirstApplied();
+      };
+      db.collection('weddings').where('sposiEmail','==', myEmail).onSnapshot(snap=>{
+        lastBySposi = snap.docs; mergeAndApply();
+      }, err=>{ console.error('Errore ascolto matrimoni (sposi)', err); lastBySposi = lastBySposi||[]; mergeAndApply(); });
+      db.collection('weddings').where('fornitoriEmails','array-contains', myEmail).onSnapshot(snap=>{
+        lastByFornitore = snap.docs; mergeAndApply();
+      }, err=>{ console.error('Errore ascolto matrimoni (fornitore)', err); lastByFornitore = lastByFornitore||[]; mergeAndApply(); });
+    }
+  });
+}
+
 async function loadAllWeddings(){
   if(FIREBASE_READY){
     try{
-      // La regola di lettura su Firestore ora permette a ciascun utente di leggere SOLO i propri
-      // matrimoni (planner: tutti; sposi: il proprio via sposiEmail; fornitore: quelli a cui è
-      // assegnato via fornitoriEmails). Una richiesta generica "dammi tutti i matrimoni" verrebbe
-      // quindi rifiutata in blocco per chiunque non sia la wedding planner: per questo la richiesta
-      // a Firestore deve già essere mirata, qui lato codice, allo stesso modo della regola.
-      const myEmail = (currentUser && currentUser.email || '').trim().toLowerCase();
-      const isPlanner = PLANNER_EMAILS.map(e=>e.trim().toLowerCase()).includes(myEmail);
-      let docs = [];
-      if(isPlanner){
-        const snap = await db.collection('weddings').get();
-        docs = snap.docs;
-      } else {
-        const [bySposi, byFornitore] = await Promise.all([
-          db.collection('weddings').where('sposiEmail','==', myEmail).get(),
-          db.collection('weddings').where('fornitoriEmails','array-contains', myEmail).get()
-        ]);
-        const seen = new Map();
-        bySposi.forEach(d=>seen.set(d.id, d));
-        byFornitore.forEach(d=>seen.set(d.id, d));
-        docs = Array.from(seen.values());
-      }
-      const foundIds = [];
-      docs.forEach(doc=>{
-        foundIds.push(doc.id);
-        let w = weddings.find(x=>x.id===doc.id);
-        if(!w){
-          w = {
-            id: doc.id, names:'(senza nome)', date:'', location:'', chiesa:'',
-            budgetTotale:0, budgetStimato:0, imprevisti:0,
-            categorie:[], fornitori:[], guests:[],
-            moodboard:{ palette:[], stationery:[], floorplan:{zones:[], stations:[], tables:0, staffTable:''} },
-            tasks:{}, rsvpChannel:{tipo:'', valore:''}, sposiEmail:'', sposiCanSeeDesign:false,
-            emergencyContacts:[{label:'',numero:''},{label:'',numero:''}]
-          };
-          weddings.push(w);
-        }
-        const data = doc.data();
-        PERSIST_FIELDS.forEach(k=>{ if(data[k]!==undefined) w[k] = data[k]; });
-        normalizeWedding(w);
-      });
-      // i matrimoni di partenza che non hanno ancora un documento proprio su Firestore: li creiamo ora.
-      // Solo la wedding planner può farlo: uno sposo o un fornitore non devono mai poter creare un
-      // matrimonio nuovo semplicemente aprendo l'app.
-      if(isPlanner){
-        for(const w of weddings){
-          if(!foundIds.includes(w.id)) await persistWedding(w);
-        }
-      }
+      await startWeddingsRealtimeSync();
     }catch(e){ console.error('Errore caricamento elenco matrimoni', e); }
   } else if(HAS_STORAGE){
     for(const w of weddings){ await loadWedding(w); }
@@ -5183,23 +5283,33 @@ const masterFornitori = [];
 
 const MASTER_FORNITORE_FIELDS = ['nome','categoria','contatto','email','sito','instagram','facebook','social','video','foto','calendario','brochureUrl','questionario'];
 
-async function loadMasterFornitori(){
-  if(!FIREBASE_READY) return;
-  try{
-    const snap = await db.collection('fornitoriGlobali').get();
-    masterFornitori.length = 0;
-    snap.forEach(doc=>{
-      const data = doc.data();
-      masterFornitori.push({
-        id: doc.id, nome: data.nome||'', categoria: data.categoria||'', contatto: data.contatto||'',
-        email: data.email||'', sito: data.sito||'', instagram: data.instagram||'', facebook: data.facebook||'',
-        social: data.social||[], video: data.video||[],
-        foto: data.foto||[], calendario: data.calendario||{},
-        brochureUrl: data.brochureUrl||'',
-        questionario: data.questionario||[]
-      });
+function applyMasterFornitoriDocs(snap){
+  masterFornitori.length = 0;
+  snap.forEach(doc=>{
+    const data = doc.data();
+    masterFornitori.push({
+      id: doc.id, nome: data.nome||'', categoria: data.categoria||'', contatto: data.contatto||'',
+      email: data.email||'', sito: data.sito||'', instagram: data.instagram||'', facebook: data.facebook||'',
+      social: data.social||[], video: data.video||[],
+      foto: data.foto||[], calendario: data.calendario||{},
+      brochureUrl: data.brochureUrl||'',
+      questionario: data.questionario||[]
     });
-  }catch(e){ console.error('Errore caricamento fornitori globali', e); }
+  });
+}
+// Anche qui restiamo "in ascolto": il database fornitori è condiviso da tutti, quindi se lo
+// aggiorna qualcun altro lo vediamo comparire da solo (stessa logica dei matrimoni, sopra).
+function loadMasterFornitori(){
+  if(!FIREBASE_READY) return Promise.resolve();
+  if(fornitoriListenerStarted) return Promise.resolve();
+  fornitoriListenerStarted = true;
+  let firstDone = false;
+  return new Promise(resolve=>{
+    db.collection('fornitoriGlobali').onSnapshot(snap=>{
+      runLiveSyncUpdate(()=>applyMasterFornitoriDocs(snap), !firstDone);
+      if(!firstDone){ firstDone = true; resolve(); }
+    }, err=>{ console.error('Errore caricamento fornitori globali', err); resolve(); });
+  });
 }
 
 async function persistMasterFornitore(f){
