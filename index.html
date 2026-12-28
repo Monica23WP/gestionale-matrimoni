@@ -1213,7 +1213,7 @@ function sendReminderEmail(catNome, sgNome, idx, sIdx, tipo){
   window.open(mailto, '_blank');
 }
 
-const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['percorso','Percorso'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['accessi','Registro Accessi']];
+const PLANNER_SECTIONS = [['budget','Budget'],['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['timelinegenerale','Timeline Generale'],['crediti','Crediti'],['agenda','Agenda Appuntamenti'],['pagamenti','Pagamenti'],['percorso','Percorso'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti'],['moodboard','Grafica & Moodboard'],['autorizzazionisposi','Autorizzazioni Sposi'],['accessi','Registro Accessi']];
 const PLANNER_MENU = [
   {id:'riepilogo', label:'Riepilogo'},
   {group:'Fornitori', items:[['fornitori','Fornitori'],['schede','Schede Fornitori'],['timeline','Timeline'],['crediti','Crediti']]},
@@ -1222,6 +1222,7 @@ const PLANNER_MENU = [
   {group:'Money', items:[['budget','Budget'],['pagamenti','Pagamenti']]},
   {group:'Gestione', items:[['percorso','Percorso'],['ospiti','Lista Invitati'],['transfer','Lista Transfer'],['pernottamenti','Lista Pernottamenti'],['documenti','Documenti']]},
   {group:'Design', items:[['moodboard','Grafica & Moodboard']]},
+  {id:'autorizzazionisposi', label:'Autorizzazioni Sposi'},
   {id:'accessi', label:'Registro Accessi'}
 ];
 // Icone lineari per il menu laterale: semplici, in un unico stile, colore ereditato
@@ -1246,6 +1247,7 @@ const MENU_ICONS = {
   Design: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5a6.5 6.5 0 1 0 0 13c.8 0 1.3-.6 1.3-1.2 0-.3-.1-.6-.3-.8-.2-.3-.3-.5-.3-.8 0-.6.5-1.1 1.2-1.1H12a3.5 3.5 0 0 0 3.5-3.5c0-3-2.9-5.6-6.5-5.6Z"/><circle cx="6" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="8.5" cy="5.8" r=".8" fill="currentColor" stroke="none"/><circle cx="11.3" cy="7" r=".8" fill="currentColor" stroke="none"/></svg>',
   moodboard: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5a6.5 6.5 0 1 0 0 13c.8 0 1.3-.6 1.3-1.2 0-.3-.1-.6-.3-.8-.2-.3-.3-.5-.3-.8 0-.6.5-1.1 1.2-1.1H12a3.5 3.5 0 0 0 3.5-3.5c0-3-2.9-5.6-6.5-5.6Z"/><circle cx="6" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="8.5" cy="5.8" r=".8" fill="currentColor" stroke="none"/><circle cx="11.3" cy="7" r=".8" fill="currentColor" stroke="none"/></svg>',
   accessi: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 3.5 4v4.3c0 3.4 2.3 5.9 5.5 7.2 3.2-1.3 5.5-3.8 5.5-7.2V4L9 2Z"/><path d="M6.8 9.2 8.3 10.7 11.3 7.5"/></svg>',
+  autorizzazionisposi: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9C3 5.5 6 3.5 9 3.5s6 2 7.5 5.5c-1.5 3.5-4.5 5.5-7.5 5.5s-6-2-7.5-5.5Z"/><circle cx="9" cy="9" r="2.3"/></svg>',
   fornitoriVetrina: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5V14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5"/><path d="M1.5 6.5h15L15 3H3L1.5 6.5Z"/><path d="M7 9.5h4"/></svg>',
   fornitore: '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.3" r="3"/><path d="M3.5 15.5c0-3.2 2.5-5.3 5.5-5.3s5.5 2.1 5.5 5.3"/></svg>'
 };
@@ -2705,6 +2707,11 @@ function renderContent(){
     return;
   }
 
+  if(state.subtab==='autorizzazionisposi'){
+    c.innerHTML = renderAutorizzazioniSposi(w);
+    return;
+  }
+
   if(state.subtab==='percorso'){
     c.innerHTML = renderPercorsoScreen(w);
     return;
@@ -3855,24 +3862,18 @@ function renderGuestList(w){
   else if(state.guestSubtab==='cucina') body = renderCucina(guests);
   else if(state.guestSubtab==='particolarita') body = renderParticolarita(guests);
   else if(state.guestSubtab==='sala') body = renderSala(guests);
-  else body = renderAccoglienza(guests);
+  else if(state.guestSubtab==='accoglienza') body = renderAccoglienza(guests);
+  else body = renderPrincipale(w, guests);
 
   return nav + body;
 }
 
-function renderPrincipale(w, guests){
-  const ch = w.rsvpChannel || {tipo:'', valore:''};
-  const rsvpBox = `
-    <div class="controls-box" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
-      <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Canale RSVP</label>
-      <select id="rsvpTipo" style="padding:4px 8px; border-radius:6px; border:1px solid var(--rule)">
-        <option value="whatsapp" ${ch.tipo==='whatsapp'?'selected':''}>WhatsApp</option>
-        <option value="email" ${ch.tipo==='email'?'selected':''}>Email</option>
-      </select>
-      <input type="text" id="rsvpValore" placeholder="numero o indirizzo email" value="${ch.valore||''}" style="padding:6px 8px; border-radius:6px; border:1px solid var(--rule); min-width:220px;">
-      <button class="btn-mini" onclick="saveRsvpChannel()">Salva canale RSVP</button>
-    </div>
-    ${state.role==='planner' ? `
+// Sezione a parte nel menu laterale (solo wedding planner): qui si vede/decide cosa è
+// autorizzato agli sposi (email di accesso, Moodboard, Vetrina fornitori). Il canale RSVP
+// invece resta nella Lista Invitati perché lo vedono/gestiscono anche gli sposi.
+function renderAutorizzazioniSposi(w){
+  return `
+    <div class="criterio-note" style="display:block; margin-bottom:14px;">Qui vedi e decidi cosa hai autorizzato gli sposi a vedere nel gestionale.</div>
     <div class="controls-box" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
       <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Email di accesso sposi</label>
       <input type="email" id="sposiEmailInput" placeholder="es. alessandroevaleria@gmail.com" value="${w.sposiEmail||''}" style="padding:6px 8px; border-radius:6px; border:1px solid var(--rule); min-width:260px;">
@@ -3895,7 +3896,21 @@ function renderPrincipale(w, guests){
         `).join('') : `<span style="color:var(--ink-soft); font-size:12.5px;">Nessun fornitore ancora censito in "Fornitori".</span>`}
       </div>
     </div>
-    ` : ''}
+  `;
+}
+
+function renderPrincipale(w, guests){
+  const ch = w.rsvpChannel || {tipo:'', valore:''};
+  const rsvpBox = `
+    <div class="controls-box" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+      <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Canale RSVP</label>
+      <select id="rsvpTipo" style="padding:4px 8px; border-radius:6px; border:1px solid var(--rule)">
+        <option value="whatsapp" ${ch.tipo==='whatsapp'?'selected':''}>WhatsApp</option>
+        <option value="email" ${ch.tipo==='email'?'selected':''}>Email</option>
+      </select>
+      <input type="text" id="rsvpValore" placeholder="numero o indirizzo email" value="${ch.valore||''}" style="padding:6px 8px; border-radius:6px; border:1px solid var(--rule); min-width:220px;">
+      <button class="btn-mini" onclick="saveRsvpChannel()">Salva canale RSVP</button>
+    </div>
   `;
 
   const formHtml = `
