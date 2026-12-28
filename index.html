@@ -1659,7 +1659,10 @@ function setFornitoreView(view, weddingIndex, supplierRef){
 
 // ============ HOME SCREEN (schermata iniziale, privacy by default) ============
 function renderHomeScreen(){
-  document.getElementById('appModeToggleBtn').style.display = 'none';
+  const amb0 = document.getElementById('appModeToggleBtn');
+  amb0.textContent = '📅 Fornitori';
+  amb0.onclick = toggleAppMode;
+  amb0.style.display = (state.role==='planner') ? '' : 'none';
   document.getElementById('newWeddingBtn').style.display = 'none';
   document.getElementById('roleToggleWrap').style.display = 'none';
   document.getElementById('identityBadge').style.display = 'none';
