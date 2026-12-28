@@ -1948,8 +1948,17 @@ function renderDashboard(){
     </div>
   `;
 
+  const dashSection = (titolo, cardsHtml)=>`
+    <div style="margin-bottom:22px;">
+      <h3 style="font-size:13px; margin:0 0 10px 0; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em;">${titolo}</h3>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px;">
+        ${cardsHtml}
+      </div>
+    </div>
+  `;
+
   const grid = `
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:28px;">
+    ${dashSection('Agenda', `
       ${dashCardList('Appuntamenti della giornata', DASH_ICONS.calendarCheck, d.appuntamentiOggi, 'Nessun appuntamento oggi.',
         e=>dashRow(e.i,'agenda', `${e.a.ora||'—'} · ${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.fatto?'fatto':'da fare', e.a.fatto?'var(--sage)':'var(--ochre)'))}
       ${dashCardList('Prossimi 7 giorni', MENU_ICONS.agenda, d.appuntamenti7gg, 'Nessun appuntamento nei prossimi 7 giorni.',
@@ -1958,15 +1967,21 @@ function renderDashboard(){
         e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, e.a.ora||'oggi', 'var(--wine)'))}
       ${dashCardList('Attività scadute', MENU_ICONS.timeline, d.attivitaScadute, 'Nessuna attività scaduta.',
         e=>dashRow(e.i,'agenda', `${e.w.names}${e.a.titolo?' — '+e.a.titolo:''}`, `scaduta da ${Math.abs(e.diff)}g`, 'var(--wine)'))}
+    `)}
+    ${dashSection('Budget e pagamenti', `
       ${dashCardList('Pagamenti in scadenza', MENU_ICONS.pagamenti, d.pagamentiScadenza, 'Nessun pagamento in scadenza nei prossimi 14 giorni.',
         e=>dashRow(e.i,'pagamenti', `${e.w.names} — ${e.voce} (${e.s.label})`, e.diff<0?`scaduto da ${Math.abs(e.diff)}g`:(e.diff===0?'oggi':`tra ${e.diff}g`), e.diff<0?'var(--wine)':(e.diff===0?'var(--ochre)':'var(--ink-soft)')))}
       ${dashCardList('Decisioni in attesa (budget senza stato)', DASH_ICONS.helpCircle, d.decisioniAperte, 'Nessuna voce di budget in attesa di una decisione.',
         e=>dashRow(e.i,'budget', `${e.w.names} — ${e.cat} / ${e.voce}`, ''))}
+    `)}
+    ${dashSection('Fornitori', `
       ${dashCardList('Fornitori ancora da confermare', MENU_ICONS.Fornitori, d.fornitoriDaConfermare, 'Tutti i fornitori inseriti risultano confermati.',
         e=>dashRow(e.i,'fornitori', `${e.w.names} — ${e.f.nome} (${e.f.cat})`, ''))}
+    `)}
+    ${dashSection('Documenti', `
       ${dashCardList('Documenti da verificare', MENU_ICONS.documenti, d.documentiDaVerificare, 'Nessun documento in sospeso.',
         e=>dashRow(e.i,'documenti', `${e.w.names} — ${e.d.nome||'(senza nome)'}`, e.d.stato==='ricevuto'?'ricevuto':'da avere', e.d.stato==='ricevuto'?'var(--ochre)':'var(--wine)'))}
-    </div>
+    `)}
     <div style="background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px 16px; margin-bottom:14px;">
       <h3 style="font-size:14px;margin:0 0 8px 0;"><span class="dash-icon">${DASH_ICONS.chart}</span>Avanzamento dei singoli matrimoni</h3>
       ${d.avanzamento.length ? `
@@ -5344,6 +5359,7 @@ function confirmAddMasterFornitore(){
   masterFornitori.push(nuovo);
   persistMasterFornitore(nuovo);
   state.selectedMasterFornitore = id;
+  state.dispoOverview = false;
   state.addingMasterFornitore = false;
   renderAll();
 }
@@ -5706,11 +5722,18 @@ async function toggleAppMode(){
   state.appMode = state.appMode==='disponibilita' ? 'home' : 'disponibilita';
   if(state.appMode==='disponibilita'){
     if(!masterFornitori.length) await loadMasterFornitori();
-    if(!state.selectedMasterFornitore && masterFornitori.length) state.selectedMasterFornitore = masterFornitori[0].id;
     if(!state.calendarMonth) state.calendarMonth = todayYM();
+    // ogni volta che si entra in questa sezione si parte dalla panoramica per categoria,
+    // non più da un fornitore scelto a caso
+    state.dispoOverview = true;
   }
   renderAll();
   if(state.appMode!=='disponibilita') renderSidebarFoot();
+}
+function goToDispoOverview(){
+  state.dispoOverview = true;
+  state.calendarSelectedDay = null;
+  renderAll();
 }
 
 function todayYM(){
@@ -5741,6 +5764,7 @@ function calDayLabel(voce){
 function selectMasterFornitore(id){
   state.selectedMasterFornitore = id;
   state.calendarSelectedDay = null;
+  state.dispoOverview = false;
   renderAll();
 }
 
@@ -5863,6 +5887,16 @@ function renderDisponibilitaScreen(){
     content.innerHTML = `<div class="empty-state">Nessun fornitore ancora inserito. Usa "+ Aggiungi fornitore" nella colonna a sinistra per iniziare.</div>`;
     return;
   }
+  // se il fornitore che si stava guardando non esiste più (es. eliminato da un'altra persona),
+  // torniamo alla panoramica invece di sceglierne uno a caso
+  if(state.selectedMasterFornitore && !masterFornitori.find(x=>x.id===state.selectedMasterFornitore)){
+    state.selectedMasterFornitore = null;
+    state.dispoOverview = true;
+  }
+  if(state.dispoOverview || !state.selectedMasterFornitore){
+    content.innerHTML = renderDispoOverview();
+    return;
+  }
   const f = masterFornitori.find(x=>x.id===state.selectedMasterFornitore) || masterFornitori[0];
   state.selectedMasterFornitore = f.id;
 
@@ -5910,6 +5944,9 @@ function renderDisponibilitaScreen(){
   }
 
   content.innerHTML = `
+    <div style="margin-bottom:12px;">
+      <button class="btn-mini" onclick="goToDispoOverview()" style="background:none; border:1px solid var(--rule); font-size:12px; display:inline-flex; align-items:center; gap:5px;">← Tutti i fornitori</button>
+    </div>
     <div class="fornitore-card">
       <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
         <div style="flex:1; min-width:180px;">
@@ -5953,6 +5990,45 @@ function renderDisponibilitaScreen(){
       </div>
       <div class="floorplan-hint">Ogni giorno è considerato libero finché non lo segni diversamente — devi segnalare solo le eccezioni (non disponibile, o in attesa).</div>
       ${dettaglioGiorno}
+    </div>
+  `;
+}
+
+// Panoramica d'ingresso della sezione Fornitori: tutti i fornitori raggruppati per categoria,
+// mostrati come riquadri cliccabili (stesso stile della Home). Un pallino colorato indica se oggi
+// risultano liberi, occupati o in attesa, così da avere un colpo d'occhio prima di aprire il
+// calendario di uno specifico fornitore.
+function renderDispoOverview(){
+  const catOf = (f) => (f.categoria||'').trim() || 'Altro';
+  const categorie = [...new Set(masterFornitori.map(catOf))].sort((a,b)=>a.localeCompare(b,'it'));
+  const oggiISO = dashboardOggiISO();
+  const dotColor = (stato)=> stato==='occupato' ? 'var(--wine)' : stato==='incognita' ? 'var(--gold)' : 'var(--sage)';
+
+  return `
+    <div style="max-width:980px; margin:0 auto;">
+      <div style="font-size:13px; color:var(--ink-soft); margin-bottom:18px;">
+        ${masterFornitori.length} fornitori in ${categorie.length} categorie — clicca un riquadro per aprire il calendario.
+      </div>
+      ${categorie.map(cat=>`
+        <div style="margin-bottom:24px;">
+          <h3 style="font-size:14px; margin:0 0 10px 0; color:var(--ink);">${cat}</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px;">
+            ${masterFornitori.filter(f=>catOf(f)===cat).sort((a,b)=>a.nome.localeCompare(b.nome,'it')).map(f=>{
+              const voceOggi = f.calendario ? f.calendario[oggiISO] : null;
+              const statoOggi = voceOggi ? voceOggi.stato : 'libero';
+              return `
+                <div onclick="selectMasterFornitore('${f.id.replace(/'/g,"\\'")}')" style="cursor:pointer; background:#fff; border:1px solid var(--rule); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:6px;">
+                  <div style="display:flex; align-items:center; gap:7px;">
+                    <span title="${calDayLabel(voceOggi)} oggi" style="width:8px; height:8px; border-radius:50%; background:${dotColor(statoOggi)}; flex-shrink:0;"></span>
+                    <span style="font-family:'Arcon',sans-serif; font-weight:600; font-size:14px; color:var(--ink);">${f.nome}</span>
+                  </div>
+                  <div style="font-size:11.5px; color:var(--ink-soft);">${f.contatto ? f.contatto : 'Nessun contatto inserito'}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('')}
     </div>
   `;
 }
