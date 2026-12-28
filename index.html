@@ -4169,9 +4169,10 @@ function smoothPathThrough(pts){
 function renderPercorsoTimeline(tasks){
   const yByIndex = [40, 72, 98, 72, 42, 76, 100, 58]; // 7 fasi + Il Grande Giorno: stessa ondulazione del disegno
   const n = PERCORSO_FASI.length + 1;
-  const stepX = 840 / (n-1);
+  const VB_W = 960, LEFT_PAD = 45, RIGHT_PAD = 95; // margini extra ai due capi per non tagliare le etichette
+  const stepX = (VB_W - LEFT_PAD - RIGHT_PAD) / (n-1);
   const pts = [];
-  for(let i=0;i<n;i++) pts.push({x: 30 + i*stepX, y: yByIndex[i]});
+  for(let i=0;i<n;i++) pts.push({x: LEFT_PAD + i*stepX, y: yByIndex[i]});
   const pathD = smoothPathThrough(pts);
 
   const statoFase = fase => {
@@ -4188,11 +4189,14 @@ function renderPercorsoTimeline(tasks){
     const colore = stato==='fatto' ? 'var(--wine)' : stato==='incorso' ? 'var(--gold)' : 'var(--paper-darker)';
     const iconColore = stato==='vuota' ? 'var(--ink-soft)' : '#fff';
     const labelSopra = (i%2===0);
+    // le etichette alle due estremità si ancorano verso l'interno, così non escono mai dal riquadro
+    const anchor = (i===0) ? 'start' : 'middle';
+    const labelX = (i===0) ? p.x - 14 : p.x;
     return `
       <g>
         <circle cx="${p.x}" cy="${p.y}" r="13" fill="${colore}" stroke="var(--ink)" stroke-width="${stato==='vuota'?1:0}"/>
         <foreignObject x="${p.x-8}" y="${p.y-8}" width="16" height="16" style="color:${iconColore}; overflow:visible;">${PERCORSO_FASE_ICONS[fase]||''}</foreignObject>
-        <text x="${p.x}" y="${labelSopra ? p.y-22 : p.y+30}" text-anchor="middle" font-size="10.5" font-family="Inter, sans-serif" fill="var(--ink)">${fase}</text>
+        <text x="${labelX}" y="${labelSopra ? p.y-22 : p.y+30}" text-anchor="${anchor}" font-size="10.5" font-family="Inter, sans-serif" fill="var(--ink)">${fase}</text>
       </g>
     `;
   }).join('');
@@ -4202,13 +4206,13 @@ function renderPercorsoTimeline(tasks){
     <g>
       <circle cx="${pGrande.x}" cy="${pGrande.y}" r="16" fill="var(--sidebar-dark)"/>
       <foreignObject x="${pGrande.x-9}" y="${pGrande.y-9}" width="18" height="18" style="color:#fff; overflow:visible;">${PERCORSO_GRANDE_GIORNO_ICON}</foreignObject>
-      <text x="${pGrande.x}" y="${pGrande.y-26}" text-anchor="middle" font-size="11" font-weight="600" font-family="'Arcon',sans-serif" fill="var(--ink)">Il Grande Giorno</text>
+      <text x="${pGrande.x+16}" y="${pGrande.y-26}" text-anchor="end" font-size="11" font-weight="600" font-family="'Arcon',sans-serif" fill="var(--ink)">Il Grande Giorno</text>
     </g>
   `;
 
   return `
     <div style="background:var(--white-ish); border:1px solid var(--rule); border-radius:12px; padding:18px 10px 8px 10px; margin-bottom:20px; overflow-x:auto;">
-      <svg viewBox="0 0 900 150" style="width:100%; min-width:640px; height:auto; display:block;">
+      <svg viewBox="0 0 ${VB_W} 150" style="width:100%; min-width:640px; height:auto; display:block;">
         <path d="${pathD}" fill="none" stroke="var(--paper-darker)" stroke-width="3" stroke-linecap="round"/>
         ${dotsHtml}
         ${grandeHtml}
