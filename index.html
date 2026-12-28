@@ -4634,7 +4634,8 @@ function renderPalette(mb){
   return `
     ${isPlannerView ? `
     <div class="add-row">
-      <input type="color" id="newColorHex" value="#7A2635">
+      <input type="color" id="newColorHex" value="#7A2635" oninput="document.getElementById('newColorHexText').value=this.value">
+      <input type="text" id="newColorHexText" value="#7A2635" placeholder="#RRGGBB" maxlength="7" style="width:90px; font-family:'IBM Plex Mono',monospace;" oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) document.getElementById('newColorHex').value=this.value">
       <input type="text" id="newColorLabel" placeholder="Nome colore (es. Verde Uliveto)">
       <button onclick="addPaletteColor()">+ Aggiungi colore</button>
     </div>
