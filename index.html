@@ -2403,6 +2403,14 @@ function renderHeader(){
     return;
   }
   const w = currentWedding();
+  const countdownHtml = (()=>{
+    const iso = parseWeddingDateToISO(w.date);
+    if(!iso) return '';
+    const oggi = new Date(); oggi.setHours(0,0,0,0);
+    const diff = Math.round((new Date(iso+'T00:00:00') - oggi)/86400000);
+    const testo = diff<0 ? 'Celebrato' : (diff===0 ? 'È oggi!' : `Mancano ${diff} giorni`);
+    return `<span style="display:inline-flex; align-items:center; gap:6px; background:var(--paper); color:var(--sidebar-dark); font-size:12px; font-weight:600; padding:5px 12px; border-radius:20px; margin-top:6px;">${MENU_ICONS.timeline}${testo}</span>`;
+  })();
   if(state.role==='planner'){
     head.innerHTML = previewBanner + `
       <div class="eyebrow">Matrimonio</div>
@@ -2412,6 +2420,7 @@ function renderHeader(){
         <div><div class="meta-label">Location</div><input type="text" class="meta-input" value="${w.location}" onchange="updateWeddingField('location',this.value)" style="width:190px;"></div>
         <div><div class="meta-label">Chiesa</div><input type="text" class="meta-input" value="${w.chiesa}" onchange="updateWeddingField('chiesa',this.value)" style="width:220px;"></div>
       </div>
+      <div>${countdownHtml}</div>
       ${renderEmergencyBlock(w, true)}
     `;
   } else {
@@ -2423,6 +2432,7 @@ function renderHeader(){
         <div><div class="meta-label">Location</div><div class="meta-value">${w.location}</div></div>
         <div><div class="meta-label">Chiesa</div><div class="meta-value">${w.chiesa}</div></div>
       </div>
+      <div>${countdownHtml}</div>
       ${renderEmergencyBlock(w, false)}
     `;
   }
