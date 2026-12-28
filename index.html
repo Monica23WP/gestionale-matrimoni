@@ -1910,6 +1910,7 @@ function renderDashboard(){
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:20px;">
       ${kpiTile(DASH_ICONS.heart, weddings.length, 'Matrimoni attivi', "toggleHomeExpand('matrimoni')")}
       ${kpiTile(DASH_ICONS.clipboardList, attivitaDaFareTot, 'Attività da fare', null, attivitaDaFareTot>0)}
+      ${kpiTile(MENU_ICONS.timeline, d.prossimo ? d.prossimo.diff : '—', d.prossimo ? `Giorni a ${d.prossimo.w.names}` : 'Nessun matrimonio in arrivo', d.prossimo?`dashboardGoWedding(${d.prossimo.i},'percorso')`:null, d.prossimo && d.prossimo.diff<=14)}
       ${kpiTile(DASH_ICONS.checkSquare, d.decisioniAperte.length, 'Approvazioni in attesa', null, d.decisioniAperte.length>0)}
       ${kpiTile(MENU_ICONS.agenda, d.appuntamentiOggi.length, 'Appuntamenti oggi', null, d.appuntamentiOggi.length>0)}
     </div>
@@ -1921,7 +1922,7 @@ function renderDashboard(){
       ${d.avanzamento.length ? d.avanzamento.map(a=>`
         <div onclick="dashboardGoWedding(${a.i},'percorso')" style="cursor:pointer; margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-            <span>${a.w.names}</span>
+            <span>${a.w.names} <span style="color:var(--ink-soft); font-size:11.5px;">${a.diff===null?'':(a.diff<0?'— celebrato':(a.diff===0?'— oggi':`— tra ${a.diff}g`))}</span></span>
             <span style="color:var(--ink-soft);">${a.complessivoPct===null ? '—' : a.complessivoPct+'%'}</span>
           </div>
           <div style="height:7px; border-radius:4px; background:var(--paper-dark); overflow:hidden;">
