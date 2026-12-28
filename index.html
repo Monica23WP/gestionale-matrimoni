@@ -1282,7 +1282,7 @@ function toggleMenuGroup(name){
 function sectionsForRole(role, w){
   if(role==='planner') return PLANNER_SECTIONS;
   if(role==='sposi'){
-    const tabs = [['riepilogo','Riepilogo'],['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori'],['agenda','Agenda Appuntamenti']];
+    const tabs = [['riepilogo','Riepilogo'],['percorso','Percorso'],['ospiti','Lista Invitati'],['budget','Budget'],['pagamenti','Pagamenti'],['fornitoriVetrina','Fornitori'],['agenda','Agenda Appuntamenti']];
     if(w.sposiCanSeeDesign) tabs.push(['moodboard','Grafica & Moodboard']);
     return tabs;
   }
@@ -4140,10 +4140,92 @@ const PERCORSO_TEMPLATES = {
     ['Ultima settimana', 'Conferma finale con tutti i fornitori', 'planner']
   ]
 };
+// Icone per i pallini del percorso grafico: stesso stile lineare delle altre icone dell'app.
+const PERCORSO_FASE_ICONS = {
+  'Primi passi': '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.5V2.5"/><path d="M4.5 3.5h9l-2.2 3 2.2 3h-9"/></svg>',
+  '6 mesi prima': MENU_ICONS.agenda,
+  '3 mesi prima': '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="1.6"/><circle cx="9" cy="4" r="2"/><circle cx="9" cy="14" r="2"/><circle cx="4" cy="9" r="2"/><circle cx="14" cy="9" r="2"/></svg>',
+  '2 mesi prima': '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="10" r="4"/><circle cx="11.5" cy="10" r="4"/></svg>',
+  '1 mese prima': DASH_ICONS.heart,
+  '15 giorni prima': '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="13" height="8.5" rx="1.2"/><path d="M2.5 10.5h13"/><path d="M9 7v8.5"/><path d="M9 7c-1.8 0-3-1-3-2.3C6 3.6 6.9 2.5 8 2.5c1 0 1 1.6 1 2.3M9 7c1.8 0 3-1 3-2.3 0-1.1-.9-2.2-2-2.2-1 0-1 1.6-1 2.3"/></svg>',
+  'Ultima settimana': DASH_ICONS.clipboardList
+};
+const PERCORSO_GRANDE_GIORNO_ICON = '<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5V8.5a6 6 0 0 1 12 0v7"/><path d="M3 15.5h12"/><circle cx="7" cy="12.2" r="1.3"/><circle cx="11" cy="12.2" r="1.3"/></svg>';
+// Costruisce una curva morbida (serie di Bezier cubiche) passante per tutti i punti dati.
+function smoothPathThrough(pts){
+  if(pts.length<2) return '';
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for(let i=0;i<pts.length-1;i++){
+    const p0 = pts[i-1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i+1];
+    const p3 = pts[i+2] || p2;
+    const c1x = p1.x + (p2.x - p0.x)/6, c1y = p1.y + (p2.y - p0.y)/6;
+    const c2x = p2.x - (p3.x - p1.x)/6, c2y = p2.y - (p3.y - p1.y)/6;
+    d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+function renderPercorsoTimeline(tasks){
+  const yByIndex = [40, 72, 98, 72, 42, 76, 100, 58]; // 7 fasi + Il Grande Giorno: stessa ondulazione del disegno
+  const n = PERCORSO_FASI.length + 1;
+  const stepX = 840 / (n-1);
+  const pts = [];
+  for(let i=0;i<n;i++) pts.push({x: 30 + i*stepX, y: yByIndex[i]});
+  const pathD = smoothPathThrough(pts);
+
+  const statoFase = fase => {
+    const diFase = tasks.filter(t=>t.fase===fase);
+    if(!diFase.length) return 'vuota';
+    if(diFase.every(t=>t.stato==='fatto')) return 'fatto';
+    if(diFase.some(t=>t.stato==='fatto')) return 'incorso';
+    return 'davfare';
+  };
+
+  const dotsHtml = PERCORSO_FASI.map((fase,i)=>{
+    const p = pts[i];
+    const stato = statoFase(fase);
+    const colore = stato==='fatto' ? 'var(--wine)' : stato==='incorso' ? 'var(--gold)' : 'var(--paper-darker)';
+    const iconColore = stato==='vuota' ? 'var(--ink-soft)' : '#fff';
+    const labelSopra = (i%2===0);
+    return `
+      <g>
+        <circle cx="${p.x}" cy="${p.y}" r="13" fill="${colore}" stroke="var(--ink)" stroke-width="${stato==='vuota'?1:0}"/>
+        <foreignObject x="${p.x-8}" y="${p.y-8}" width="16" height="16" style="color:${iconColore}; overflow:visible;">${PERCORSO_FASE_ICONS[fase]||''}</foreignObject>
+        <text x="${p.x}" y="${labelSopra ? p.y-22 : p.y+30}" text-anchor="middle" font-size="10.5" font-family="Inter, sans-serif" fill="var(--ink)">${fase}</text>
+      </g>
+    `;
+  }).join('');
+
+  const pGrande = pts[n-1];
+  const grandeHtml = `
+    <g>
+      <circle cx="${pGrande.x}" cy="${pGrande.y}" r="16" fill="var(--sidebar-dark)"/>
+      <foreignObject x="${pGrande.x-9}" y="${pGrande.y-9}" width="18" height="18" style="color:#fff; overflow:visible;">${PERCORSO_GRANDE_GIORNO_ICON}</foreignObject>
+      <text x="${pGrande.x}" y="${pGrande.y-26}" text-anchor="middle" font-size="11" font-weight="600" font-family="'Arcon',sans-serif" fill="var(--ink)">Il Grande Giorno</text>
+    </g>
+  `;
+
+  return `
+    <div style="background:var(--white-ish); border:1px solid var(--rule); border-radius:12px; padding:18px 10px 8px 10px; margin-bottom:20px; overflow-x:auto;">
+      <svg viewBox="0 0 900 150" style="width:100%; min-width:640px; height:auto; display:block;">
+        <path d="${pathD}" fill="none" stroke="var(--paper-darker)" stroke-width="3" stroke-linecap="round"/>
+        ${dotsHtml}
+        ${grandeHtml}
+      </svg>
+    </div>
+  `;
+}
 function renderPercorsoScreen(w){
   const tasks = w.percorso || [];
+  const isPlanner = state.role==='planner';
+  const timelineHtml = renderPercorsoTimeline(tasks);
+
   if(!tasks.length){
-    return `
+    if(!isPlanner){
+      return timelineHtml + `<div class="empty-state">Il percorso verso il Grande Giorno non è ancora stato impostato dalla wedding planner.</div>`;
+    }
+    return timelineHtml + `
       <div class="criterio-note" style="display:block; margin-bottom:16px;">Il percorso organizzativo raccoglie le attività da fare per questo matrimonio, divise per fase, con chi se ne occupa e le scadenze. Parti da una checklist pronta per il pacchetto scelto, oppure crea le attività una per una.</div>
       <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         ${Object.keys(PERCORSO_TEMPLATES).map(k=>`
@@ -4162,8 +4244,9 @@ function renderPercorsoScreen(w){
 
   const fatte = tasks.filter(t=>t.stato==='fatto').length;
   const fasiPresenti = [...new Set([...PERCORSO_FASI, ...tasks.map(t=>t.fase)])].filter(f=>tasks.some(t=>t.fase===f));
+  const RESP_LABELS = Object.fromEntries(PERCORSO_RESPONSABILI);
 
-  const taskRow = t => `
+  const taskRow = t => isPlanner ? `
     <tr>
       <td style="width:28px;"><input type="checkbox" ${t.stato==='fatto'?'checked':''} onchange="updatePercorsoField('${t.id}','stato', this.checked?'fatto':'da_fare')"></td>
       <td><input type="text" value="${(t.titolo||'').replace(/"/g,'&quot;')}" onchange="updatePercorsoField('${t.id}','titolo',this.value)" style="width:100%; border:none; background:none; font-size:13px; ${t.stato==='fatto'?'text-decoration:line-through; color:var(--ink-soft);':''}"></td>
@@ -4180,9 +4263,16 @@ function renderPercorsoScreen(w){
       <td><input type="date" value="${t.scadenza||''}" onchange="updatePercorsoField('${t.id}','scadenza',this.value)" style="font-size:12px;"></td>
       <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:12px" onclick="removePercorsoTask('${t.id}')">rimuovi</button></td>
     </tr>
+  ` : `
+    <tr>
+      <td style="width:28px;">${t.stato==='fatto' ? `<span style="color:var(--wine);">${DASH_ICONS.calendarCheck}</span>` : ''}</td>
+      <td style="font-size:13px; ${t.stato==='fatto'?'text-decoration:line-through; color:var(--ink-soft);':''}">${t.titolo||''}</td>
+      <td style="font-size:12px;">${RESP_LABELS[t.responsabile]||t.responsabile||'—'}</td>
+      <td style="font-size:12px;">${t.scadenza||'—'}</td>
+    </tr>
   `;
 
-  return `
+  return timelineHtml + `
     <div class="cards" style="grid-template-columns:repeat(2,1fr); margin-bottom:18px; max-width:460px;">
       <div class="card"><div class="label">Attività completate</div><div class="value">${fatte} / ${tasks.length}</div></div>
       <div class="card"><div class="label">Da fare</div><div class="value">${tasks.length-fatte}</div></div>
@@ -4190,12 +4280,13 @@ function renderPercorsoScreen(w){
     ${fasiPresenti.map(fase=>`
       <div class="cat-title" style="margin-top:18px;"><h3 style="font-size:14px">${fase}</h3></div>
       <table>
-        <thead><tr><th></th><th>Attività</th><th style="width:130px;">Fase</th><th style="width:150px;">Responsabile</th><th style="width:140px;">Scadenza</th><th></th></tr></thead>
+        <thead><tr><th></th><th>Attività</th>${isPlanner ? `<th style="width:130px;">Fase</th>` : ''}<th style="width:150px;">Responsabile</th><th style="width:140px;">Scadenza</th>${isPlanner ? '<th></th>' : ''}</tr></thead>
         <tbody>
           ${tasks.filter(t=>t.fase===fase).map(taskRow).join('')}
         </tbody>
       </table>
     `).join('')}
+    ${isPlanner ? `
     <div class="add-row" style="margin-top:16px;">
       <input type="text" id="newPercorsoNome" placeholder="es. Conferma location e caparra">
       <select id="newPercorsoFase">
@@ -4203,6 +4294,7 @@ function renderPercorsoScreen(w){
       </select>
       <button onclick="addPercorsoTask()">+ Aggiungi attività</button>
     </div>
+    ` : ''}
   `;
 }
 function applyPercorsoTemplate(key){
