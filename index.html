@@ -574,6 +574,7 @@
   .menutag.vegano{ background:var(--plum); }
   .menutag.bambino{ background:var(--ochre); }
   .menutag.staff{ background:var(--ink-soft); }
+  .menutag.glutenfree{ background:#6B8E4E; }
 
   .need-tag{
     display:inline-block;
@@ -986,6 +987,7 @@ function normalizeWedding(w){
     if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
     if(g.pernottamento.speseSposi===undefined) g.pernottamento.speseSposi = false;
     if(g.postazione===undefined) g.postazione = '';
+    if(g.note===undefined) g.note = '';
   });
   if(!w.agenda) w.agenda = [];
   w.agenda.forEach(a=>{
@@ -2689,7 +2691,7 @@ function renderContent(){
   }
 
   if(state.subtab==='transfer'){
-    c.innerHTML = renderTransferList(w);
+    c.innerHTML = renderTransferListFull(w);
     return;
   }
 
@@ -3828,7 +3830,7 @@ function removeTimelineRow(ref, idx){
 }
 
 // ============ LISTA INVITATI ============
-const MENU_LABELS = {carne:'Carne', pesce:'Pesce', vegetariano:'Vegetariano', vegano:'Vegano', bambino:'Bambino', staff:'Staff'};
+const MENU_LABELS = {carne:'Carne', pesce:'Pesce', vegetariano:'Vegetariano', vegano:'Vegano', glutenfree:'Gluten Free', bambino:'Bambino', staff:'Staff'};
 const TIPO_TAVOLO_LABELS = {rotondo:'Tavolo rotondo', serpentina:'Imperiale / a serpentina', bambini:'Tavolo bambini', staff:'Tavolo staff'};
 
 function setGuestSubtab(id){ state.guestSubtab = id; renderContent(); }
@@ -3912,6 +3914,7 @@ function renderPrincipale(w, guests){
         <option value="pesce">Pesce</option>
         <option value="vegetariano">Vegetariano</option>
         <option value="vegano">Vegano</option>
+        <option value="glutenfree">Gluten Free</option>
         <option value="bambino">Bambino</option>
         <option value="staff">Staff</option>
       </select></div>
@@ -3955,20 +3958,24 @@ function renderPrincipale(w, guests){
 
   const tableHtml = `
     <div style="overflow-x:auto;">
-    <table style="min-width:1180px;">
+    <table style="min-width:980px;">
       <thead><tr>
-        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>RSVP</th><th>Pernotto</th>
-        <th>Transfer Aeroporto → Hotel</th><th>Transfer Hotel → Cerimonia</th><th>Transfer Cerimonia → Ricevimento</th><th></th>
+        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>Note</th><th>RSVP</th><th>Pernotto</th><th></th>
       </tr></thead>
       <tbody>
         ${pairs.map(({g,i:idx},pos)=>`
           <tr>
             <td style="color:var(--ink-soft); font-size:11.5px;">${pos+1}</td>
-            <td>${g.cognome}</td>
-            <td>${g.nome}</td>
+            <td><input type="text" value="${(g.cognome||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'cognome',this.value)" style="width:100px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
+            <td><input type="text" value="${(g.nome||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'nome',this.value)" style="width:100px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td><input type="text" value="${(g.tavolo||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'tavolo',this.value)" style="width:90px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
-            <td><span class="menutag ${g.menu}">${MENU_LABELS[g.menu]}</span></td>
-            <td>${g.intolleranze || '—'}</td>
+            <td>
+              <select onchange="updateGuestField(${idx},'menu',this.value)" style="border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;">
+                ${Object.keys(MENU_LABELS).map(k=>`<option value="${k}" ${g.menu===k?'selected':''}>${MENU_LABELS[k]}</option>`).join('')}
+              </select>
+            </td>
+            <td><input type="text" value="${(g.intolleranze||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'intolleranze',this.value)" style="width:110px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
+            <td><input type="text" value="${(g.note||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'note',this.value)" style="width:120px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td>
               <select onchange="updateGuestField(${idx},'rsvp',this.value)" style="border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;">
                 <option value="in attesa" ${g.rsvp==='in attesa'?'selected':''}>In attesa</option>
@@ -3977,9 +3984,6 @@ function renderPrincipale(w, guests){
               </select>
             </td>
             <td>${pernottoFlagCell(idx,g.pernottamento)}</td>
-            <td>${transferCell(idx,'transferAH',g.transferAH)}</td>
-            <td>${transferCell(idx,'transferHC',g.transferHC)}</td>
-            <td>${transferCell(idx,'transferCR',g.transferCR)}</td>
             <td><button style="border:none;background:none;color:var(--wine);cursor:pointer;font-size:11px" onclick="removeGuest(${idx})">rimuovi</button></td>
           </tr>
         `).join('')}
@@ -4342,6 +4346,7 @@ function addGuest(){
     tipoTavolo: document.getElementById('gTipoTavolo').value,
     menu: document.getElementById('gMenu').value,
     intolleranze: document.getElementById('gIntoll').value.trim(),
+    note: '',
     seggiolino: document.getElementById('gSeggiolino').checked,
     carrozzina: document.getElementById('gCarrozzina').checked,
     passeggino: document.getElementById('gPasseggino').checked,
