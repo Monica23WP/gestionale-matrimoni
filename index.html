@@ -983,7 +983,8 @@ function normalizeWedding(w){
     if(!g.transferAH) g.transferAH = {data:'', ora:''};
     if(!g.transferHC) g.transferHC = {data:'', ora:''};
     if(!g.transferCR) g.transferCR = {data:'', ora:''};
-    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:''};
+    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
+    if(g.pernottamento.speseSposi===undefined) g.pernottamento.speseSposi = false;
     if(g.postazione===undefined) g.postazione = '';
   });
   if(!w.agenda) w.agenda = [];
@@ -3956,7 +3957,7 @@ function renderPrincipale(w, guests){
     <div style="overflow-x:auto;">
     <table style="min-width:1180px;">
       <thead><tr>
-        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>RSVP</th>
+        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>RSVP</th><th>Pernotto</th>
         <th>Transfer Aeroporto → Hotel</th><th>Transfer Hotel → Cerimonia</th><th>Transfer Cerimonia → Ricevimento</th><th></th>
       </tr></thead>
       <tbody>
@@ -3975,6 +3976,7 @@ function renderPrincipale(w, guests){
                 <option value="declinato" ${g.rsvp==='declinato'?'selected':''}>Declinato</option>
               </select>
             </td>
+            <td>${pernottoFlagCell(idx,g.pernottamento)}</td>
             <td>${transferCell(idx,'transferAH',g.transferAH)}</td>
             <td>${transferCell(idx,'transferHC',g.transferHC)}</td>
             <td>${transferCell(idx,'transferCR',g.transferCR)}</td>
@@ -4002,6 +4004,18 @@ function transferCell(idx, field, t){
   `;
 }
 
+function pernottoFlagCell(idx, p){
+  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
+  return `
+    <div style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
+      <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
+        <input type="checkbox" ${p.speseSposi?'checked':''} onchange="updateGuestPernottamento(${idx},'speseSposi',this.checked)">
+        a spese sposi
+      </label>
+      <input type="text" placeholder="Struttura" value="${(p.struttura||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:11px; padding:3px 5px; border:1px solid var(--rule); border-radius:4px; width:120px;">
+    </div>
+  `;
+}
 function updateGuestField(idx, field, value){
   currentWedding().guests[idx][field] = value;
   persistWedding(currentWedding());
@@ -4333,6 +4347,7 @@ function addGuest(){
     passeggino: document.getElementById('gPasseggino').checked,
     rsvp:'in attesa', postazione:'',
     transferAH:{data:'',ora:''}, transferHC:{data:'',ora:''}, transferCR:{data:'',ora:''},
+    pernottamento:{struttura:'', checkin:'', checkout:'', note:'', speseSposi:false},
   });
   renderContent();
 }
