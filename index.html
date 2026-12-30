@@ -4409,7 +4409,7 @@ function renderPernottamentiListFull(w){
   }
 
   return `
-    <div class="criterio-note" style="display:block; margin-bottom:14px;">Invitati segnati come "pernotta" nella Lista Invitati. Le righe <span style="background:var(--gold); color:var(--ink); padding:1px 7px; border-radius:10px; font-weight:600;">evidenziate</span> sono a spese degli sposi.</div>
+    <div class="criterio-note" style="display:block; margin-bottom:14px;">Invitati segnati come "pernotta" nella Lista Invitati. Le righe <span style="background:#A9C6D6; color:var(--ink); padding:1px 7px; border-radius:10px; font-weight:600;">evidenziate</span> sono a spese degli sposi.</div>
     <div style="overflow-x:auto;">
     <table style="min-width:820px;">
       <thead><tr>
@@ -4419,7 +4419,7 @@ function renderPernottamentiListFull(w){
         ${conPernotto.map(({g,idx})=>{
           const p = g.pernottamento;
           const speseSposi = !!p.speseSposi;
-          const rowStyle = speseSposi ? 'background:rgba(214,166,70,.18);' : '';
+          const rowStyle = speseSposi ? 'background:rgba(118,163,186,.22);' : '';
           return `
           <tr style="${rowStyle}">
             <td style="font-weight:600;">${g.cognome}</td>
