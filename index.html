@@ -988,6 +988,7 @@ function normalizeWedding(w){
     if(g.pernottamento.speseSposi===undefined) g.pernottamento.speseSposi = false;
     if(g.postazione===undefined) g.postazione = '';
     if(g.note===undefined) g.note = '';
+    if(g.etaBambino===undefined) g.etaBambino = '';
   });
   if(!w.agenda) w.agenda = [];
   w.agenda.forEach(a=>{
@@ -1398,9 +1399,13 @@ function renderSidebar(){
       const attivo = state.fornitoreView==='matrimonio' && state.weddingIndex===a.weddingIndex;
       const attivoCrediti = state.fornitoreView==='crediti' && state.weddingIndex===a.weddingIndex;
       const refEsc = a.supplierRef.replace(/'/g,"\\'");
+      const pillAssegnazione = countdownPillHtml(a.weddingDate, true);
       html += `
         <div class="tab ${attivo?'active':''}" onclick="setFornitoreView('matrimonio', ${a.weddingIndex}, '${refEsc}')">
-          <span class="names" style="font-size:13.5px;">${a.weddingNames}</span>
+          <div style="display:flex; flex-direction:column; gap:3px;">
+            <span class="names" style="font-size:13.5px;">${a.weddingNames}</span>
+            ${pillAssegnazione ? `<div>${pillAssegnazione}</div>` : ''}
+          </div>
         </div>
         <div class="tab ${attivoCrediti?'active':''}" onclick="setFornitoreView('crediti', ${a.weddingIndex}, '${refEsc}')" style="padding-left:18px;">
           <span class="names" style="font-size:12.5px; color:var(--ink-soft);">↳ Crediti</span>
@@ -2411,14 +2416,7 @@ function renderHeader(){
     return;
   }
   const w = currentWedding();
-  const countdownHtml = (()=>{
-    const iso = parseWeddingDateToISO(w.date);
-    if(!iso) return '';
-    const oggi = new Date(); oggi.setHours(0,0,0,0);
-    const diff = Math.round((new Date(iso+'T00:00:00') - oggi)/86400000);
-    const testo = diff<0 ? 'Celebrato' : (diff===0 ? 'È oggi!' : `Mancano ${diff} giorni`);
-    return `<span style="display:inline-flex; align-items:center; gap:6px; background:var(--paper); color:var(--sidebar-dark); font-size:12px; font-weight:600; padding:5px 12px; border-radius:20px; margin-top:6px;">${MENU_ICONS.timeline}${testo}</span>`;
-  })();
+  const countdownHtml = countdownPillHtml(w.date);
   if(state.role==='planner'){
     head.innerHTML = previewBanner + `
       <div class="eyebrow">Matrimonio</div>
@@ -2428,7 +2426,7 @@ function renderHeader(){
         <div><div class="meta-label">Location</div><input type="text" class="meta-input" value="${w.location}" onchange="updateWeddingField('location',this.value)" style="width:190px;"></div>
         <div><div class="meta-label">Chiesa</div><input type="text" class="meta-input" value="${w.chiesa}" onchange="updateWeddingField('chiesa',this.value)" style="width:220px;"></div>
       </div>
-      <div>${countdownHtml}</div>
+      <div style="margin-top:6px;">${countdownHtml}</div>
       ${renderEmergencyBlock(w, true)}
     `;
   } else {
@@ -2440,7 +2438,7 @@ function renderHeader(){
         <div><div class="meta-label">Location</div><div class="meta-value">${w.location}</div></div>
         <div><div class="meta-label">Chiesa</div><div class="meta-value">${w.chiesa}</div></div>
       </div>
-      <div>${countdownHtml}</div>
+      <div style="margin-top:6px;">${countdownHtml}</div>
       ${renderEmergencyBlock(w, false)}
     `;
   }
@@ -3934,6 +3932,7 @@ function renderPrincipale(w, guests){
         <option value="staff">Staff</option>
       </select></div>
       <div><label>Intolleranze / note</label><input type="text" id="gIntoll" placeholder="es. senza glutine"></div>
+      <div><label>Età bambino</label><input type="number" id="gEtaBambino" min="0" max="17" placeholder="solo se bambino/a"></div>
       <div>
         <label>Esigenze</label>
         <div class="checks">
@@ -3973,9 +3972,9 @@ function renderPrincipale(w, guests){
 
   const tableHtml = `
     <div style="overflow-x:auto;">
-    <table style="min-width:980px;">
+    <table style="min-width:1040px;">
       <thead><tr>
-        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>Note</th><th>RSVP</th><th>Pernotto</th><th></th>
+        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Età bambino</th><th>Intolleranze</th><th>Note</th><th>RSVP</th><th>Pernotto</th><th></th>
       </tr></thead>
       <tbody>
         ${pairs.map(({g,i:idx},pos)=>`
@@ -3989,6 +3988,7 @@ function renderPrincipale(w, guests){
                 ${Object.keys(MENU_LABELS).map(k=>`<option value="${k}" ${g.menu===k?'selected':''}>${MENU_LABELS[k]}</option>`).join('')}
               </select>
             </td>
+            <td><input type="number" min="0" max="17" value="${(g.etaBambino!==undefined?g.etaBambino:'')}" onchange="updateGuestField(${idx},'etaBambino',this.value)" style="width:55px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;" placeholder="—"></td>
             <td><input type="text" value="${(g.intolleranze||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'intolleranze',this.value)" style="width:110px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td><input type="text" value="${(g.note||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'note',this.value)" style="width:120px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td>
@@ -4457,6 +4457,7 @@ function addGuest(){
     tipoTavolo: document.getElementById('gTipoTavolo').value,
     menu: document.getElementById('gMenu').value,
     intolleranze: document.getElementById('gIntoll').value.trim(),
+    etaBambino: document.getElementById('gEtaBambino').value.trim(),
     note: '',
     seggiolino: document.getElementById('gSeggiolino').checked,
     carrozzina: document.getElementById('gCarrozzina').checked,
@@ -5472,6 +5473,16 @@ function parseWeddingDateToISO(str){
   }
   return null;
 }
+function countdownPillHtml(dateStr, compact){
+  const iso = parseWeddingDateToISO(dateStr);
+  if(!iso) return '';
+  const oggi = new Date(); oggi.setHours(0,0,0,0);
+  const diff = Math.round((new Date(iso+'T00:00:00') - oggi)/86400000);
+  const testo = diff<0 ? 'Celebrato' : (diff===0 ? 'È oggi!' : `Mancano ${diff} giorni`);
+  const pad = compact ? '3px 9px' : '5px 12px';
+  const size = compact ? '10.5px' : '12px';
+  return `<span style="display:inline-flex; align-items:center; gap:5px; background:var(--paper); color:var(--sidebar-dark); font-size:${size}; font-weight:600; padding:${pad}; border-radius:20px;">${MENU_ICONS.timeline}${testo}</span>`;
+}
 // Per ogni fornitore confermato (prenotato) in un matrimonio, se è collegato a un profilo globale
 // (via masterLinkId o email), segna automaticamente quella data come "occupato" nel SUO calendario di
 // disponibilità, col nome della location — senza che la wedding planner debba inserirlo due volte.
@@ -6283,7 +6294,7 @@ function resolveIdentity(email){
   const weddingAssignments = [];
   weddings.forEach((w,i)=>{
     const f = (w.fornitori||[]).find(x=>(x.email||'').trim().toLowerCase()===email);
-    if(f) weddingAssignments.push({weddingIndex:i, supplierRef:f.ref, weddingNames:w.names, cat:f.cat});
+    if(f) weddingAssignments.push({weddingIndex:i, supplierRef:f.ref, weddingNames:w.names, weddingDate:w.date, cat:f.cat});
   });
   if(masterMatch || weddingAssignments.length){
     return { role:'fornitore', email, masterFornitoreId: masterMatch ? masterMatch.id : null, weddingAssignments };
