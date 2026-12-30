@@ -984,14 +984,10 @@ function normalizeWedding(w){
     if(!g.transferAH) g.transferAH = {data:'', ora:''};
     if(!g.transferHC) g.transferHC = {data:'', ora:''};
     if(!g.transferCR) g.transferCR = {data:'', ora:''};
-    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
+    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
     if(g.pernottamento.speseSposi===undefined) g.pernottamento.speseSposi = false;
-    // Chi era già segnato "a spese sposi" prima che esistesse la spunta "pernotta" viene attivato
-    // automaticamente qui, una sola volta: se paga lo sposo il pernotto, l'ospite pernotta per forza.
-    if(g.pernottamento.attivo===undefined) g.pernottamento.attivo = !!g.pernottamento.speseSposi;
     if(g.postazione===undefined) g.postazione = '';
     if(g.note===undefined) g.note = '';
-    if(g.etaBambino===undefined) g.etaBambino = '';
   });
   if(!w.agenda) w.agenda = [];
   w.agenda.forEach(a=>{
@@ -2699,7 +2695,7 @@ function renderContent(){
   }
 
   if(state.subtab==='pernottamenti'){
-    c.innerHTML = renderPernottamentiListFull(w);
+    c.innerHTML = renderPernottamentiList(w);
     return;
   }
 
@@ -3903,7 +3899,7 @@ function renderAutorizzazioniSposi(w){
 function renderPrincipale(w, guests){
   const ch = w.rsvpChannel || {tipo:'', valore:''};
   const rsvpBox = `
-    <div class="controls-box no-print" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+    <div class="controls-box" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
       <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Canale RSVP</label>
       <select id="rsvpTipo" style="padding:4px 8px; border-radius:6px; border:1px solid var(--rule)">
         <option value="whatsapp" ${ch.tipo==='whatsapp'?'selected':''}>WhatsApp</option>
@@ -3935,7 +3931,6 @@ function renderPrincipale(w, guests){
         <option value="staff">Staff</option>
       </select></div>
       <div><label>Intolleranze / note</label><input type="text" id="gIntoll" placeholder="es. senza glutine"></div>
-      <div><label>Età bambino</label><input type="number" id="gEtaBambino" min="0" max="17" placeholder="solo se bambino/a"></div>
       <div>
         <label>Esigenze</label>
         <div class="checks">
@@ -3975,9 +3970,9 @@ function renderPrincipale(w, guests){
 
   const tableHtml = `
     <div style="overflow-x:auto;">
-    <table style="min-width:1040px;">
+    <table style="min-width:980px;">
       <thead><tr>
-        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Età bambino</th><th>Intolleranze</th><th>Note</th><th>RSVP</th><th>Pernotto</th><th></th>
+        <th>#</th><th>Cognome</th><th>Nome</th><th>Tavolo</th><th>Menu</th><th>Intolleranze</th><th>Note</th><th>RSVP</th><th>Pernotto</th><th></th>
       </tr></thead>
       <tbody>
         ${pairs.map(({g,i:idx},pos)=>`
@@ -3991,7 +3986,6 @@ function renderPrincipale(w, guests){
                 ${Object.keys(MENU_LABELS).map(k=>`<option value="${k}" ${g.menu===k?'selected':''}>${MENU_LABELS[k]}</option>`).join('')}
               </select>
             </td>
-            <td><input type="number" min="0" max="17" value="${(g.etaBambino!==undefined?g.etaBambino:'')}" onchange="updateGuestField(${idx},'etaBambino',this.value)" style="width:55px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;" placeholder="—"></td>
             <td><input type="text" value="${(g.intolleranze||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'intolleranze',this.value)" style="width:110px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td><input type="text" value="${(g.note||'').replace(/"/g,'&quot;')}" onchange="updateGuestField(${idx},'note',this.value)" style="width:120px; border:1px solid var(--rule); border-radius:6px; padding:4px 6px; font-size:11.5px;"></td>
             <td>
@@ -4027,22 +4021,15 @@ function transferCell(idx, field, t){
 }
 
 function pernottoFlagCell(idx, p){
-  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
-  // In stampa non servono le spunte/etichette: solo l'informazione utile, se c'è.
-  const stampaTxt = !p.attivo ? '—' : `Pernotta${p.speseSposi ? ' (a spese sposi)' : ''}${p.struttura ? ' — '+p.struttura : ''}`;
+  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
   return `
-    <div class="print-hide-field" style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
-      <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
-        <input type="checkbox" ${p.attivo?'checked':''} onchange="updateGuestPernottamento(${idx},'attivo',this.checked)">
-        pernotta
-      </label>
+    <div style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
       <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" ${p.speseSposi?'checked':''} onchange="updateGuestPernottamento(${idx},'speseSposi',this.checked)">
         a spese sposi
       </label>
       <input type="text" placeholder="Struttura" value="${(p.struttura||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:11px; padding:3px 5px; border:1px solid var(--rule); border-radius:4px; width:120px;">
     </div>
-    <div class="print-plain-text">${stampaTxt}</div>
   `;
 }
 function updateGuestField(idx, field, value){
@@ -4089,7 +4076,7 @@ function renderTransferListFull(w){
 }
 
 function pernottamentoCell(idx, p){
-  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
+  p = p || {struttura:'', checkin:'', checkout:'', note:''};
   return `
     <div style="display:flex; gap:4px; flex-wrap:wrap;">
       <input type="text" placeholder="Struttura" value="${p.struttura||''}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:11px; padding:3px 5px; border:1px solid var(--rule); border-radius:4px; width:120px;">
@@ -4402,38 +4389,24 @@ function removeDocumento(id){
 }
 function renderPernottamentiListFull(w){
   const guests = w.guests || [];
-  const conPernotto = guests
-    .map((g,i)=>({g,idx:i}))
-    .filter(({g})=> g.pernottamento && g.pernottamento.attivo)
-    .sort((a,b)=>a.g.cognome.localeCompare(b.g.cognome) || a.g.nome.localeCompare(b.g.nome));
-
-  if(!conPernotto.length){
-    return `<div class="empty-state">Nessun invitato è stato ancora segnato "pernotta" nella Lista Invitati. Vai in Lista Invitati → Lista Principale e spunta "pernotta" per chi deve comparire qui.</div>`;
-  }
-
+  if(!guests.length) return `<div class="empty-state">Nessun invitato ancora inserito in Lista Invitati.</div>`;
+  const sorted = guests.map((g,i)=>({g,idx:i})).sort((a,b)=>a.g.cognome.localeCompare(b.g.cognome) || a.g.nome.localeCompare(b.g.nome));
   return `
-    <div class="criterio-note" style="display:block; margin-bottom:14px;">Invitati segnati come "pernotta" nella Lista Invitati. Le righe <span style="background:#A9C6D6; color:var(--ink); padding:1px 7px; border-radius:10px; font-weight:600;">evidenziate</span> sono a spese degli sposi.</div>
+    <div class="criterio-note" style="display:block; margin-bottom:14px;">Struttura, check-in e check-out per gli invitati che pernottano. Lascia vuoto chi non pernotta.</div>
     <div style="overflow-x:auto;">
-    <table style="min-width:820px;">
+    <table style="min-width:760px;">
       <thead><tr>
-        <th>Cognome</th><th>Nome</th><th>Struttura</th><th>Check-in</th><th>Check-out</th><th>Note</th><th>A spese sposi</th>
+        <th>Cognome</th><th>Nome</th><th>Pernottamento</th><th>Note</th>
       </tr></thead>
       <tbody>
-        ${conPernotto.map(({g,idx})=>{
-          const p = g.pernottamento;
-          const speseSposi = !!p.speseSposi;
-          const rowStyle = speseSposi ? 'background:rgba(118,163,186,.22);' : '';
-          return `
-          <tr style="${rowStyle}">
+        ${sorted.map(({g,idx})=>`
+          <tr>
             <td style="font-weight:600;">${g.cognome}</td>
             <td>${g.nome}</td>
-            <td><input type="text" placeholder="Struttura" value="${(p.struttura||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
-            <td><input type="date" value="${p.checkin||''}" onchange="updateGuestPernottamento(${idx},'checkin',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px;"></td>
-            <td><input type="date" value="${p.checkout||''}" onchange="updateGuestPernottamento(${idx},'checkout',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px;"></td>
-            <td><input type="text" placeholder="—" value="${(p.note||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'note',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
-            <td style="text-align:center;">${speseSposi ? '✓' : '—'}</td>
+            <td>${pernottamentoCell(idx,g.pernottamento)}</td>
+            <td><input type="text" placeholder="—" value="${(g.pernottamento&&g.pernottamento.note)||''}" onchange="updateGuestPernottamento(${idx},'note',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
           </tr>
-        `;}).join('')}
+        `).join('')}
       </tbody>
     </table>
     </div>
@@ -4481,14 +4454,13 @@ function addGuest(){
     tipoTavolo: document.getElementById('gTipoTavolo').value,
     menu: document.getElementById('gMenu').value,
     intolleranze: document.getElementById('gIntoll').value.trim(),
-    etaBambino: document.getElementById('gEtaBambino').value.trim(),
     note: '',
     seggiolino: document.getElementById('gSeggiolino').checked,
     carrozzina: document.getElementById('gCarrozzina').checked,
     passeggino: document.getElementById('gPasseggino').checked,
     rsvp:'in attesa', postazione:'',
     transferAH:{data:'',ora:''}, transferHC:{data:'',ora:''}, transferCR:{data:'',ora:''},
-    pernottamento:{struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false},
+    pernottamento:{struttura:'', checkin:'', checkout:'', note:'', speseSposi:false},
   });
   renderContent();
 }
