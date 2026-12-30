@@ -984,8 +984,11 @@ function normalizeWedding(w){
     if(!g.transferAH) g.transferAH = {data:'', ora:''};
     if(!g.transferHC) g.transferHC = {data:'', ora:''};
     if(!g.transferCR) g.transferCR = {data:'', ora:''};
-    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
+    if(!g.pernottamento) g.pernottamento = {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
     if(g.pernottamento.speseSposi===undefined) g.pernottamento.speseSposi = false;
+    // Chi era già segnato "a spese sposi" prima che esistesse la spunta "pernotta" viene attivato
+    // automaticamente qui, una sola volta: se paga lo sposo il pernotto, l'ospite pernotta per forza.
+    if(g.pernottamento.attivo===undefined) g.pernottamento.attivo = !!g.pernottamento.speseSposi;
     if(g.postazione===undefined) g.postazione = '';
     if(g.note===undefined) g.note = '';
     if(g.etaBambino===undefined) g.etaBambino = '';
@@ -2696,7 +2699,7 @@ function renderContent(){
   }
 
   if(state.subtab==='pernottamenti'){
-    c.innerHTML = renderPernottamentiList(w);
+    c.innerHTML = renderPernottamentiListFull(w);
     return;
   }
 
@@ -4024,9 +4027,13 @@ function transferCell(idx, field, t){
 }
 
 function pernottoFlagCell(idx, p){
-  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false};
+  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
   return `
     <div style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
+      <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
+        <input type="checkbox" ${p.attivo?'checked':''} onchange="updateGuestPernottamento(${idx},'attivo',this.checked)">
+        pernotta
+      </label>
       <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" ${p.speseSposi?'checked':''} onchange="updateGuestPernottamento(${idx},'speseSposi',this.checked)">
         a spese sposi
@@ -4079,7 +4086,7 @@ function renderTransferListFull(w){
 }
 
 function pernottamentoCell(idx, p){
-  p = p || {struttura:'', checkin:'', checkout:'', note:''};
+  p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
   return `
     <div style="display:flex; gap:4px; flex-wrap:wrap;">
       <input type="text" placeholder="Struttura" value="${p.struttura||''}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:11px; padding:3px 5px; border:1px solid var(--rule); border-radius:4px; width:120px;">
@@ -4392,24 +4399,38 @@ function removeDocumento(id){
 }
 function renderPernottamentiListFull(w){
   const guests = w.guests || [];
-  if(!guests.length) return `<div class="empty-state">Nessun invitato ancora inserito in Lista Invitati.</div>`;
-  const sorted = guests.map((g,i)=>({g,idx:i})).sort((a,b)=>a.g.cognome.localeCompare(b.g.cognome) || a.g.nome.localeCompare(b.g.nome));
+  const conPernotto = guests
+    .map((g,i)=>({g,idx:i}))
+    .filter(({g})=> g.pernottamento && g.pernottamento.attivo)
+    .sort((a,b)=>a.g.cognome.localeCompare(b.g.cognome) || a.g.nome.localeCompare(b.g.nome));
+
+  if(!conPernotto.length){
+    return `<div class="empty-state">Nessun invitato è stato ancora segnato "pernotta" nella Lista Invitati. Vai in Lista Invitati → Lista Principale e spunta "pernotta" per chi deve comparire qui.</div>`;
+  }
+
   return `
-    <div class="criterio-note" style="display:block; margin-bottom:14px;">Struttura, check-in e check-out per gli invitati che pernottano. Lascia vuoto chi non pernotta.</div>
+    <div class="criterio-note" style="display:block; margin-bottom:14px;">Invitati segnati come "pernotta" nella Lista Invitati. Le righe <span style="background:var(--gold); color:var(--ink); padding:1px 7px; border-radius:10px; font-weight:600;">evidenziate</span> sono a spese degli sposi.</div>
     <div style="overflow-x:auto;">
-    <table style="min-width:760px;">
+    <table style="min-width:820px;">
       <thead><tr>
-        <th>Cognome</th><th>Nome</th><th>Pernottamento</th><th>Note</th>
+        <th>Cognome</th><th>Nome</th><th>Struttura</th><th>Check-in</th><th>Check-out</th><th>Note</th><th>A spese sposi</th>
       </tr></thead>
       <tbody>
-        ${sorted.map(({g,idx})=>`
-          <tr>
+        ${conPernotto.map(({g,idx})=>{
+          const p = g.pernottamento;
+          const speseSposi = !!p.speseSposi;
+          const rowStyle = speseSposi ? 'background:rgba(214,166,70,.18);' : '';
+          return `
+          <tr style="${rowStyle}">
             <td style="font-weight:600;">${g.cognome}</td>
             <td>${g.nome}</td>
-            <td>${pernottamentoCell(idx,g.pernottamento)}</td>
-            <td><input type="text" placeholder="—" value="${(g.pernottamento&&g.pernottamento.note)||''}" onchange="updateGuestPernottamento(${idx},'note',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
+            <td><input type="text" placeholder="Struttura" value="${(p.struttura||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
+            <td><input type="date" value="${p.checkin||''}" onchange="updateGuestPernottamento(${idx},'checkin',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px;"></td>
+            <td><input type="date" value="${p.checkout||''}" onchange="updateGuestPernottamento(${idx},'checkout',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px;"></td>
+            <td><input type="text" placeholder="—" value="${(p.note||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'note',this.value)" style="font-size:12px; padding:4px 6px; border:1px solid var(--rule); border-radius:5px; width:140px;"></td>
+            <td style="text-align:center;">${speseSposi ? '✓' : '—'}</td>
           </tr>
-        `).join('')}
+        `;}).join('')}
       </tbody>
     </table>
     </div>
@@ -4464,7 +4485,7 @@ function addGuest(){
     passeggino: document.getElementById('gPasseggino').checked,
     rsvp:'in attesa', postazione:'',
     transferAH:{data:'',ora:''}, transferHC:{data:'',ora:''}, transferCR:{data:'',ora:''},
-    pernottamento:{struttura:'', checkin:'', checkout:'', note:'', speseSposi:false},
+    pernottamento:{struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false},
   });
   renderContent();
 }
