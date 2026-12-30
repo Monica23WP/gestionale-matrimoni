@@ -3903,7 +3903,7 @@ function renderAutorizzazioniSposi(w){
 function renderPrincipale(w, guests){
   const ch = w.rsvpChannel || {tipo:'', valore:''};
   const rsvpBox = `
-    <div class="controls-box" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
+    <div class="controls-box no-print" style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
       <label style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);">Canale RSVP</label>
       <select id="rsvpTipo" style="padding:4px 8px; border-radius:6px; border:1px solid var(--rule)">
         <option value="whatsapp" ${ch.tipo==='whatsapp'?'selected':''}>WhatsApp</option>
@@ -4028,8 +4028,10 @@ function transferCell(idx, field, t){
 
 function pernottoFlagCell(idx, p){
   p = p || {struttura:'', checkin:'', checkout:'', note:'', speseSposi:false, attivo:false};
+  // In stampa non servono le spunte/etichette: solo l'informazione utile, se c'è.
+  const stampaTxt = !p.attivo ? '—' : `Pernotta${p.speseSposi ? ' (a spese sposi)' : ''}${p.struttura ? ' — '+p.struttura : ''}`;
   return `
-    <div style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
+    <div class="print-hide-field" style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
       <label style="display:flex; align-items:center; gap:5px; font-size:11px; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" ${p.attivo?'checked':''} onchange="updateGuestPernottamento(${idx},'attivo',this.checked)">
         pernotta
@@ -4040,6 +4042,7 @@ function pernottoFlagCell(idx, p){
       </label>
       <input type="text" placeholder="Struttura" value="${(p.struttura||'').replace(/"/g,'&quot;')}" onchange="updateGuestPernottamento(${idx},'struttura',this.value)" style="font-size:11px; padding:3px 5px; border:1px solid var(--rule); border-radius:4px; width:120px;">
     </div>
+    <div class="print-plain-text">${stampaTxt}</div>
   `;
 }
 function updateGuestField(idx, field, value){
